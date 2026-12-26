@@ -1,132 +1,202 @@
-<p align="center">
-  <img src="assets/logo_96.png" width="76" height="76" alt="Max Ip Finder Logo" />
+<div align="center">
+
+<img src="assets/logo_96.png" width="84" height="84" alt="Max Ip Finder Logo" />
+
+# Max Ip Finder
+
+### Plug in the cable. Hit **Quick Find**. Get every IP & MAC in seconds.
+
+**A fast, lightweight, 100% offline Windows IP Finder & MAC scanner** built for Ethernet, LAN, PLC, VFD/Drive, HMI, Robot, Vision & DCS troubleshooting — **no Python or extra runtime required.**
+
+<p>
+  <a href="https://github.com/maheshmaximusmax/Max-Ip-Finder/actions/workflows/ci.yml"><img src="https://github.com/maheshmaximusmax/Max-Ip-Finder/actions/workflows/ci.yml/badge.svg" alt="CI Status" /></a>
+  <a href="https://github.com/maheshmaximusmax/Max-Ip-Finder/releases/latest"><img src="https://img.shields.io/github/v/release/maheshmaximusmax/Max-Ip-Finder?label=Release&color=0d8a87" alt="Latest Release" /></a>
+  <a href="https://github.com/maheshmaximusmax/Max-Ip-Finder/releases"><img src="https://img.shields.io/github/downloads/maheshmaximusmax/Max-Ip-Finder/total?label=Downloads&color=0284c7" alt="Downloads" /></a>
+  <img src="https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011-0f172a?logo=windows&logoColor=white" alt="Windows 10/11" />
+  <img src="https://img.shields.io/badge/Python-Not%20Required-16a34a" alt="No Python Required" />
+  <img src="https://img.shields.io/badge/Size-8.5%20MB-6366f1" alt="Size 8.5 MB" />
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-f59e0b" alt="MIT License" /></a>
 </p>
 
-<h1 align="center">Max Ip Finder</h1>
-
-<p align="center">
-  Fast, lightweight, offline Windows tool to discover IP addresses, MAC addresses, vendors, and open industrial ports on Ethernet devices — with <strong>no Python required</strong>.
+<p>
+  <a href="https://github.com/maheshmaximusmax/Max-Ip-Finder/releases/tag/v1.0.0"><strong>⬇ Download Installer (8.6 MB)</strong></a>
+  &nbsp;&nbsp;•&nbsp;&nbsp;
+  <a href="https://github.com/maheshmaximusmax/Max-Ip-Finder/releases/tag/v1.0.0"><strong>⚡ Download Portable EXE (8.5 MB)</strong></a>
+  &nbsp;&nbsp;•&nbsp;&nbsp;
+  <a href="#-live-demo"><strong>🎬 Watch Demo</strong></a>
+  &nbsp;&nbsp;•&nbsp;&nbsp;
+  <a href="#-faq"><strong>❓ FAQ</strong></a>
 </p>
 
-<p align="center">
-  <a href="../../releases"><strong>Download Latest Release</strong></a>
-  ·
-  <a href="#demo">Demo</a>
-  ·
-  <a href="#standard-mode-vs-layer-2-npcap">Npcap Info</a>
-  ·
-  <a href="#build-from-source">Build from Source</a>
-</p>
+<br />
 
-<p align="center">
-  <img src="assets/screenshot.png" alt="Max Ip Finder screenshot" width="100%" />
-</p>
+<img src="assets/screenshot.png" alt="Max Ip Finder running on Windows — unified IP and MAC discovery table" width="100%" />
+
+</div>
 
 ---
 
-## Downloads
+## ⚡ Why Max Ip Finder?
 
-Grab the ready-to-run Windows files from the [**Releases**](../../releases) page:
+Most IP scanners either need Python/Java, drown you in cluttered tabs, break on factory networks, or force you to guess subnets. **Max Ip Finder** is built to open instantly, show every device clearly, and get out of your way.
 
-| File | Size | Best For |
-| --- | --- | --- |
-| **`Max Ip Finder Setup.exe`** | ~8.6 MB | Normal Windows installation (Start Menu & Desktop shortcuts, Add/Remove Programs uninstaller, choose **Just me** with no Admin prompt or **All users**). |
-| **`Max Ip Finder Portable.exe`** | ~8.5 MB | Zero-install single EXE for field laptops and USB drives. |
-| **`Max_Ip_Finder_Demo.mp4`** | ~85 MB | Full-resolution (`1918×1018`) screen recording walkthrough. |
+| | What You Get |
+| --- | --- |
+| **One Unified IP List** | Every discovered IP shows together in a single crisp table sorted by IP address — **no PLC/Drive/HMI segregation** — with instant `Ctrl+F` search across IP, MAC, vendor, name, port & notes. |
+| **Zero Dependencies** | Just one **8.6 MB** Windows installer (or **8.5 MB** portable EXE). **No Python, no .NET SDK, no separate runtime.** Runs natively on Windows 10/11. |
+| **100% Offline & Lightweight** | Zero CDN calls, zero cloud accounts, zero telemetry. Built for isolated plant floors, control cabinets, and air-gapped laptops. |
+| **Cross-Subnet Ready** | Finds devices even when your laptop is on a **completely different subnet** (with optional Npcap), plus instant same-subnet scanning with zero extra drivers. |
+| **Safe on Live Equipment** | TCP port checks immediately close with **`RST`** (`SO_LINGER` / SYN+RST) so PLC connection slots are never held open. |
+| **Real Field Utilities** | Subnet conflict alerts, copy-ready `CMD (netsh)` & `PowerShell` static/DHCP commands, persistent notes, native **Save As** CSV/JSON export, and searchable factory default IPs (`F1`). |
 
-> **First launch note:** Unsigned local Windows builds may trigger Windows SmartScreen once — click **More info → Run anyway**.
+---
 
-## Demo
+## 🎬 Live Demo
 
-<p align="center">
-  <a href="../../releases/tag/v1.0.0">
-    <img src="assets/demo.gif" alt="Max Ip Finder demo walkthrough" width="100%" />
+<div align="center">
+  <a href="https://github.com/maheshmaximusmax/Max-Ip-Finder/releases/tag/v1.0.0">
+    <img src="assets/demo.gif" alt="Max Ip Finder live scan walkthrough" width="100%" />
   </a>
-</p>
+  <br />
+  <sub>
+    Click above to open the release page and watch/download the full HD recording (<code>Max_Ip_Finder_Demo.mp4</code>, 1918×1018).
+  </sub>
+</div>
 
-<p align="center">
-  <a href="../../releases/tag/v1.0.0">Watch / download the full HD recording (<code>Max_Ip_Finder_Demo.mp4</code>) on Releases</a>
-</p>
+---
 
-## Features
+## 📦 Download & Install
 
-- **Unified IP list:** Every discovered IP is shown together in one clean table sorted by IP address (no PLC/Drive/etc. category segregation), with instant `Ctrl+F` search across IP, MAC, vendor, station/product name, port, and notes.
-- **No Python or runtime needed:** Fully self-contained Windows desktop app (powered by Edge WebView2 on Windows 10/11, with `--web` browser fallback).
-- **100% offline:** Zero external CDN calls and zero telemetry.
-- **Multi-brand industrial discovery:**
-  - **EtherNet/IP CIP ListIdentity** (UDP `44818`) — Rockwell / Allen-Bradley, ABB, Schneider, Yaskawa, Cognex, Keyence, Danfoss, Omron
-  - **Mitsubishi SLMP Node Search** (`0x0E30`) — MELSEC FX5U, iQ-F, iQ-R, Q, L, GOT
-  - **Beckhoff TwinCAT ADS Discovery** (UDP `48899`) — CX / TwinCAT IPC (returns AMS Net ID)
-  - **PROFINET DCP Identify All** (`0x8892`, with Npcap) — Siemens, Phoenix Contact, Festo, WAGO, SEW, Lenze, ABB, Danfoss (finds devices even with no IP assigned)
-  - **LLDP (`0x88CC`) & DHCP/BOOTP passive listening** (with Npcap)
-  - **ARP sweep & 29-port TCP verification** (S7 `102`, Modbus `502`, MELSOFT `5562`, SLMP `5007`, EtherNet/IP `44818`, OPC UA `4840`, ADS `48898`, FINS `9600`, FOCAS `8193`, GE SRTP `18245`, CODESYS, Yokogawa, DNP3, IEC-104, BACnet, HTTP/HTTPS, VNC, SSH, etc.) — closes sockets with `RST` so PLC connection slots are freed.
-- **Field-engineer extras:**
-  - One-click Copy IP / Copy MAC with inline feedback
-  - Subnet conflict detection (warns if Wi-Fi or another adapter overlaps the device's subnet)
-  - Ready-to-copy `CMD (netsh)` and `PowerShell` static IP & restore-DHCP commands
-  - Persistent local device notes saved to `%LOCALAPPDATA%\Max Ip Finder\notes.json`
-  - Native Windows **Save As** CSV & JSON export
-  - Searchable factory default IP reference (`F1`)
-  - Light & dark themes, single-instance window focus, keyboard navigation (`Ctrl+F`, `↑`/`↓`, `Esc`)
+Get the latest release from [**Releases → v1.0.0**](https://github.com/maheshmaximusmax/Max-Ip-Finder/releases/tag/v1.0.0):
 
-## Standard Mode vs Layer 2 (Npcap)
+| Edition | File | Size | Best For |
+| --- | --- | --- | --- |
+| **Windows Installer** | `Max Ip Finder Setup.exe` | **8.64 MB** | Normal desktop software — Start Menu & Desktop shortcuts, Windows Installed Apps uninstaller, choose **Just me** (no Admin UAC) or **All users**. |
+| **Portable Single EXE** | `Max Ip Finder Portable.exe` | **8.51 MB** | Field laptops & USB toolkits — copy and double-click, zero install needed. |
 
-| Capability | Standard Mode (No Extra Install) | Layer 2 Mode (With Npcap) |
+### Quick Start (3 Steps)
+1. **Launch** Max Ip Finder and pick your Ethernet (or Wi-Fi) interface.
+2. **Click `Quick Find`** — all active IPs & MACs appear in one clean, live table.
+3. **Click any row** to inspect open ports, ping/RTT, copy IP/MAC, add a field note, or copy ready-made PC IP setup commands.
+
+> **SmartScreen note:** Because these are unsigned local open-source builds, Windows may show *"Windows protected your PC"* once on first launch — click **More info → Run anyway**.
+
+---
+
+## 🔍 Supported Protocols & Brands
+
+Whether you are searching for a home/office LAN host or troubleshooting a factory panel, Max Ip Finder combines standard ARP/port discovery with native industrial protocols:
+
+| Protocol / Method | Port / EtherType | Devices & Brands Covered |
 | --- | --- | --- |
-| Same-subnet EtherNet/IP, SLMP, Beckhoff ADS | Yes | Yes |
-| Same-subnet ARP sweep (`SendARP`), MAC & RTT | Yes | Yes |
-| 29-port TCP verification | Yes (`SO_LINGER` RST) | Yes (SYN+RST) |
-| Cross-subnet discovery (different PC IP) | No | Yes |
-| PROFINET DCP (devices with no IP) | No | Yes |
-| Passive boot / plug-in Watch mode | Limited | Full L2 |
+| **Layer 2 / Native Windows ARP** | `0x0806` / `SendARP` | **Any IPv4 LAN device** (PCs, routers, printers, cameras, switches, PLCs, VFDs, HMIs, DCS) |
+| **EtherNet/IP CIP ListIdentity** | UDP `44818` | Rockwell / Allen-Bradley, ABB, Schneider Electric, Yaskawa, FANUC, Cognex, Keyence, Danfoss, Omron |
+| **Mitsubishi SLMP Node Search** | `0x0E30` | MELSEC FX5U, iQ-F, iQ-R, Q, L, GOT HMIs, MR servos |
+| **Beckhoff TwinCAT ADS Discovery** | UDP `48899` | Beckhoff CX / TwinCAT IPC controllers (returns **AMS Net ID**) |
+| **PROFINET DCP Identify All** *(Npcap)* | `0x8892` | Siemens (S7-1200/1500, SINAMICS, SCALANCE), Phoenix Contact, Festo, WAGO, SEW-Eurodrive, Lenze, ABB, Danfoss — even with **no IP assigned** |
+| **LLDP & DHCP/BOOTP Passive** *(Npcap)* | `0x88CC` / UDP `67,68` | Managed switches, HMIs, PLCs & drives announcing hostnames and IPs |
+| **29-Port Safe TCP Check** | `RST` close | S7 (`102`), Modbus/TCP (`502`), MELSOFT (`5562`), SLMP (`5007`), EtherNet/IP (`44818`), OPC UA (`4840`), ADS (`48898`), Omron FINS (`9600`), FANUC FOCAS (`8193`), GE SRTP (`18245`), PCWorx (`1962`), CODESYS (`1217`/`2455`), Yokogawa (`12289`), DNP3 (`20000`), IEC-104 (`2404`), BACnet (`47808`), HTTP/HTTPS, SSH, Telnet, FTP, VNC, RDP |
 
-> **Third-party notice:** Npcap is **not** bundled with Max Ip Finder because Npcap's free license prohibits redistribution inside third-party installers. If you need cross-subnet scanning or PROFINET DCP, install Npcap from [npcap.com](https://npcap.com/) with *"Install Npcap in WinPcap API-compatible Mode"* enabled. If Npcap is restricted to Administrators, use the in-app **Restart as Administrator** button.
+Includes **75 verified vendor MAC OUI prefixes** and a searchable **20-brand factory default IP table** (`F1`).
 
-## Command-Line Options
+---
+
+## 🛠 Standard Mode vs Layer 2 Mode (Npcap)
+
+| Feature | Standard Mode *(No Extra Install)* | Layer 2 Mode *(Optional Npcap)* |
+| --- | :---: | :---: |
+| Same-subnet ARP sweep, MAC & RTT latency | ✅ | ✅ |
+| Same-subnet EtherNet/IP, SLMP & Beckhoff ADS | ✅ | ✅ |
+| 29-port TCP verification (slot-safe `RST`) | ✅ | ✅ |
+| Cross-subnet discovery (different PC IP) | — | ✅ |
+| PROFINET DCP (devices with no IP assigned) | — | ✅ |
+| Full passive plug-in / boot Watch mode | Limited | ✅ |
+
+> **Why isn't Npcap bundled?** Npcap's free license prohibits redistribution inside third-party installers. Same-subnet scanning works out of the box with zero extra installs. For cross-subnet scanning or PROFINET DCP, install Npcap from [npcap.com](https://npcap.com/) with *"Install Npcap in WinPcap API-compatible Mode"* enabled. If your Npcap install restricts access to Admins, click the in-app **Restart as Administrator** button.
+
+---
+
+## ⌨️ Keyboard Shortcuts
+
+| Shortcut | Action |
+| --- | --- |
+| `Ctrl + F` | Focus search bar (filter IP, MAC, vendor, name, port, note) |
+| `↑` / `↓` | Move selection through discovered devices |
+| `F1` | Open searchable factory default IPs & protocols reference |
+| `Esc` | Close modal or device inspector drawer |
+
+---
+
+## 💻 Command-Line & Silent Install
 
 ```powershell
-# Open in default web browser instead of desktop window
+# Open in default web browser instead of native desktop window
 .\Max` Ip` Finder.exe --web
 
-# Run headless terminal scan
+# Run headless terminal scan and verify ports
 .\Max` Ip` Finder.exe --cli-scan --adapter "Ethernet" --verify
 
 # Verify bundled UI, WebView2 imports, APIs, and exports
 .\Max` Ip` Finder.exe --self-test
 
-# Silent install (IT deployment)
+# Silent install (IT / fleet deployment)
 .\Max` Ip` Finder` Setup.exe /S /DIR="C:\Tools\Max Ip Finder"
 ```
 
-## Custom Vendor MAC OUIs
-
-Create `%LOCALAPPDATA%\Max Ip Finder\custom_oui.json` (click the folder icon in the titlebar):
-
+### Custom Vendor MAC OUIs
+Click the folder icon in the top bar (opens `%LOCALAPPDATA%\Max Ip Finder\`) and create `custom_oui.json`:
 ```json
 {
   "AA:BB:CC": ["Custom Brand", "PLC"]
 }
 ```
+Device notes persist automatically in `%LOCALAPPDATA%\Max Ip Finder\notes.json`.
 
-## Build from Source
+---
 
-Requires Windows 10/11, Python 3.11+, and built-in .NET Framework 4.x (`csc.exe`, pre-installed on Windows):
+## ❓ FAQ
+
+**Does Max Ip Finder need Python installed?**  
+No. Everything is bundled inside the single `Setup.exe` (8.64 MB) or `Portable.exe` (8.51 MB).
+
+**Can it find devices when my laptop is on a different IP subnet?**  
+Yes — install [Npcap](https://npcap.com/) (WinPcap API-compatible Mode). Without Npcap, it still discovers all same-subnet devices immediately.
+
+**Does it work offline with no internet?**  
+Yes. 100% offline, zero external CDNs, zero telemetry.
+
+**Does it work for normal LAN / Wi-Fi IP finding, not just PLCs?**  
+Yes. Every IPv4 device on the network (routers, switches, PCs, cameras, printers, embedded boards, PLCs, drives) appears together in one unified list.
+
+**How do I uninstall it?**  
+Remove **Max Ip Finder** from Windows **Settings → Apps → Installed apps** (or run `Uninstall Max Ip Finder.exe`). Your saved notes are kept unless you check the option to remove them.
+
+---
+
+## 🔧 Build from Source
+
+Requires Windows 10/11, Python 3.11+, and built-in .NET Framework 4.x (`csc.exe`, already on Windows):
 
 ```powershell
+git clone https://github.com/maheshmaximusmax/Max-Ip-Finder.git
+cd Max-Ip-Finder
 python -m pip install -r requirements.txt
 .\build_all.ps1
 ```
 
-Outputs are created in `release\Max Ip Finder Setup.exe` and `release\Max Ip Finder Portable.exe`.
-
-## Run Tests
-
+Run checks:
 ```powershell
 python -m unittest discover -s tests -v
 node --check ui/app.js
 python app.py --self-test
 ```
 
-## License
+---
 
-MIT License — see [LICENSE](LICENSE).
+<div align="center">
+
+**MIT License** — see [LICENSE](LICENSE).
+
+<sub>If Max Ip Finder saved you time on a job site or troubleshooting a network, consider giving it a ⭐ on GitHub!</sub>
+
+</div>
