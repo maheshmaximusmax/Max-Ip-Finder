@@ -33,36 +33,45 @@ jobs:
         run: python -m unittest discover -s tests -v
 
       - name: Build Setup and Portable EXEs
-        shell: pwsh
-        run: ./build_all.ps1
+        shell: powershell
+        run: |
+          & .\build_all.ps1
+          if ($LASTEXITCODE -ne 0) { throw "build_all.ps1 failed with exit code $LASTEXITCODE" }
 
       - name: Self-test built executables
-        shell: pwsh
+        shell: powershell
         run: |
-          $p1 = Start-Process -FilePath "dist/Max Ip Finder/Max Ip Finder.exe" -ArgumentList '--self-test --selftest-out "st_onedir.json"' -PassThru -Wait
+          $p1 = Start-Process -FilePath "dist\Max Ip Finder\Max Ip Finder.exe" -ArgumentList '--self-test --selftest-out "st_onedir.json"' -PassThru -Wait
           Get-Content st_onedir.json
           if ($p1.ExitCode -ne 0) { throw "onedir self-test failed with code $($p1.ExitCode)" }
 
-          $p2 = Start-Process -FilePath "release/Max Ip Finder Portable.exe" -ArgumentList '--self-test --selftest-out "st_portable.json"' -PassThru -Wait
+          $p2 = Start-Process -FilePath "release\Max Ip Finder Portable.exe" -ArgumentList '--self-test --selftest-out "st_portable.json"' -PassThru -Wait
           Get-Content st_portable.json
           if ($p2.ExitCode -ne 0) { throw "portable self-test failed with code $($p2.ExitCode)" }
 
       - name: Upload Windows EXEs to GitHub Release
-        shell: pwsh
+        shell: powershell
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TARGET_TAG: ${{ inputs.tag || github.ref_name }}
         run: |
-          gh release view "$env:TARGET_TAG" *> $null
-          if ($LASTEXITCODE -ne 0) {
-            gh release create "$env:TARGET_TAG" --title "Max Ip Finder $env:TARGET_TAG" --generate-notes --latest
-            if ($LASTEXITCODE -ne 0) { throw "Failed to create release $env:TARGET_TAG" }
+          for ($i = 1; $i -le 3; $i++) {
+            gh release view "$env:TARGET_TAG" *> $null
+            if ($LASTEXITCODE -eq 0) { break }
+            gh release create "$env:TARGET_TAG" --title "Max Ip Finder $env:TARGET_TAG" --generate-notes --latest *> $null
+            if ($LASTEXITCODE -eq 0) { break }
+            Start-Sleep -Seconds 5
           }
-          gh release upload "$env:TARGET_TAG" `
-            "release/Max Ip Finder Setup.exe" `
-            "release/Max Ip Finder Portable.exe" `
-            --clobber
-          if ($LASTEXITCODE -ne 0) { throw "Failed to upload Windows release assets" }
+          foreach ($file in @("release\Max Ip Finder Setup.exe", "release\Max Ip Finder Portable.exe")) {
+            Write-Host "Uploading $file..."
+            $ok = $false
+            for ($i = 1; $i -le 3; $i++) {
+              gh release upload "$env:TARGET_TAG" "$file" --clobber
+              if ($LASTEXITCODE -eq 0) { $ok = $true; break }
+              Start-Sleep -Seconds 5
+            }
+            if (-not $ok) { throw "Failed to upload $file" }
+          }
 
   build-macos:
     strategy:
@@ -108,4 +117,11 @@ jobs:
             fi
             sleep 5
           done
-          gh release upload "$TARGET_TAG" "release/Max-Ip-Finder-macOS-${{ matrix.arch }}.dmg" --clobber
+          for attempt in 1 2 3; do
+            if gh release upload "$TARGET_TAG" "release/Max-Ip-Finder-macOS-${{ matrix.arch }}.dmg" --clobber; then
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "Failed to upload macOS DMG after 3 attempts" >&2
+          exit 1

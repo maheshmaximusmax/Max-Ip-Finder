@@ -202,7 +202,8 @@ class TestScannerAndSubnets(unittest.TestCase):
         ctrl = ScanController(notes_enabled=False)
         ctrl._upsert_device("", "192.168.31.50", "EtherNet/IP", {"vendor": "Mitsubishi Electric"})
         fake_adapter = {"id": "WiFi", "name": "WiFi", "ip": "192.168.31.100", "cidr": "192.168.31.0/24", "has_npcap": False, "is_up": True, "mac": "80:32:53:00:00:01"}
-        with mock.patch.object(ctrl, "_find_adapter", return_value=(fake_adapter, [fake_adapter])), \
+        with mock.patch("engine.scanner.IS_WINDOWS", True), \
+             mock.patch.object(ctrl, "_find_adapter", return_value=(fake_adapter, [fake_adapter])), \
              mock.patch("engine.scanner.send_arp_probe", return_value=("94:A4:B5:99:88:77", 1.8)), \
              mock.patch("engine.scanner.socket.socket") as mock_sock:
             mock_sock.return_value.connect.side_effect = OSError("closed")
@@ -213,6 +214,23 @@ class TestScannerAndSubnets(unittest.TestCase):
         self.assertEqual(devs[0]["key"], "94:A4:B5:99:88:77")
         self.assertEqual(devs[0]["mac"], "94:A4:B5:99:88:77")
         self.assertEqual(devs[0]["ping_ms"], 1.8)
+
+    def test_verify_device_posix_fallback_merges_mac_and_rtt(self) -> None:
+        ctrl = ScanController(notes_enabled=False)
+        ctrl._upsert_device("", "192.168.31.50", "EtherNet/IP", {"vendor": "Mitsubishi Electric"})
+        fake_adapter = {"id": "en5", "name": "en5", "ip": "192.168.31.100", "cidr": "192.168.31.0/24", "has_npcap": False, "is_up": True, "mac": "80:32:53:00:00:01"}
+        with mock.patch("engine.scanner.IS_WINDOWS", False), \
+             mock.patch.object(ctrl, "_find_adapter", return_value=(fake_adapter, [fake_adapter])), \
+             mock.patch("engine.scanner.ping_once_posix", return_value=2.4), \
+             mock.patch("engine.scanner.read_posix_arp_table", return_value={"192.168.31.50": "94:A4:B5:99:88:77"}), \
+             mock.patch("engine.scanner.socket.socket") as mock_sock:
+            mock_sock.return_value.connect.side_effect = OSError("closed")
+            res = ctrl.verify_device("IP:192.168.31.50", "en5")
+        self.assertTrue(res["ok"])
+        devs = ctrl.get_state()["devices"]
+        self.assertEqual(len(devs), 1)
+        self.assertEqual(devs[0]["key"], "94:A4:B5:99:88:77")
+        self.assertEqual(devs[0]["ping_ms"], 2.4)
 
     def test_macos_mac_normalization_and_arp_parsing(self) -> None:
         self.assertEqual(_norm_mac("8:0:6:11:22:3"), "08:00:06:11:22:03")

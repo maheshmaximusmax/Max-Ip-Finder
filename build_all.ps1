@@ -1,4 +1,7 @@
-$ErrorActionPreference = 'Stop'
+$ErrorActionPreference = 'Continue'
+if (Test-Path Variable:PSNativeCommandUseErrorActionPreference) {
+    $PSNativeCommandUseErrorActionPreference = $false
+}
 $root = Split-Path -Parent $MyInvocation.MyCommand.Path
 Set-Location -LiteralPath $root
 
