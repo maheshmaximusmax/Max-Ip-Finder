@@ -11,9 +11,15 @@
 <p align="center">
   <a href="../../releases"><strong>Download Latest Release</strong></a>
   ·
+  <a href="#demo">Demo</a>
+  ·
   <a href="#standard-mode-vs-layer-2-npcap">Npcap Info</a>
   ·
   <a href="#build-from-source">Build from Source</a>
+</p>
+
+<p align="center">
+  <img src="assets/screenshot.png" alt="Max Ip Finder screenshot" width="100%" />
 </p>
 
 ---
@@ -26,8 +32,21 @@ Grab the ready-to-run Windows files from the [**Releases**](../../releases) page
 | --- | --- | --- |
 | **`Max Ip Finder Setup.exe`** | ~8.6 MB | Normal Windows installation (Start Menu & Desktop shortcuts, Add/Remove Programs uninstaller, choose **Just me** with no Admin prompt or **All users**). |
 | **`Max Ip Finder Portable.exe`** | ~8.5 MB | Zero-install single EXE for field laptops and USB drives. |
+| **`Max_Ip_Finder_Demo.mp4`** | ~85 MB | Full-resolution (`1918×1018`) screen recording walkthrough. |
 
 > **First launch note:** Unsigned local Windows builds may trigger Windows SmartScreen once — click **More info → Run anyway**.
+
+## Demo
+
+<p align="center">
+  <a href="../../releases/tag/v1.0.0">
+    <img src="assets/demo.gif" alt="Max Ip Finder demo walkthrough" width="100%" />
+  </a>
+</p>
+
+<p align="center">
+  <a href="../../releases/tag/v1.0.0">Watch / download the full HD recording (<code>Max_Ip_Finder_Demo.mp4</code>) on Releases</a>
+</p>
 
 ## Features
 
