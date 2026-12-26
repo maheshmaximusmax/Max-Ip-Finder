@@ -6,24 +6,23 @@
 
 ### Plug in the cable. Hit **Quick Find**. Get every IP & MAC in seconds.
 
-**A fast, lightweight, 100% offline Windows & macOS IP Finder & MAC scanner** built for Ethernet, LAN, PLC, VFD/Drive, HMI, Robot, Vision & DCS troubleshooting — **no Python or extra runtime required.**
+**A fast, lightweight, 100% offline Windows & macOS IP Finder & MAC scanner** for Ethernet, LAN, PLC, VFD/Drive, HMI, Robot, Vision & DCS troubleshooting — **no Python or extra runtime required.**
 
 <p>
   <a href="https://github.com/maheshmaximusmax/Max-Ip-Finder/actions/workflows/ci.yml"><img src="https://github.com/maheshmaximusmax/Max-Ip-Finder/actions/workflows/ci.yml/badge.svg" alt="CI Status" /></a>
   <a href="https://github.com/maheshmaximusmax/Max-Ip-Finder/releases/latest"><img src="https://img.shields.io/github/v/release/maheshmaximusmax/Max-Ip-Finder?label=Release&color=0d8a87" alt="Latest Release" /></a>
   <a href="https://github.com/maheshmaximusmax/Max-Ip-Finder/releases"><img src="https://img.shields.io/github/downloads/maheshmaximusmax/Max-Ip-Finder/total?label=Downloads&color=0284c7" alt="Downloads" /></a>
-  <img src="https://img.shields.io/badge/Platform-Windows%2010%2F11%20%7C%20macOS-0f172a" alt="Windows and macOS" />
+  <img src="https://img.shields.io/badge/Platform-Windows%2010%2F11%20%7C%20macOS%2011%2B-0f172a" alt="Windows and macOS" />
   <img src="https://img.shields.io/badge/Python-Not%20Required-16a34a" alt="No Python Required" />
-  <img src="https://img.shields.io/badge/Size-~8.5%20MB-6366f1" alt="Size ~8.5 MB" />
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-f59e0b" alt="MIT License" /></a>
 </p>
 
 <p>
-  <a href="https://github.com/maheshmaximusmax/Max-Ip-Finder/releases/tag/v1.0.0"><strong>⬇ Windows Installer</strong></a>
+  <a href="https://github.com/maheshmaximusmax/Max-Ip-Finder/releases/tag/v1.0.0"><strong>⬇ Download Latest (v1.0.0)</strong></a>
   &nbsp;&nbsp;•&nbsp;&nbsp;
-  <a href="https://github.com/maheshmaximusmax/Max-Ip-Finder/releases/tag/v1.0.0"><strong>⚡ Windows Portable</strong></a>
+  <a href="#-which-file-should-i-download"><strong>📦 Windows &amp; macOS Files</strong></a>
   &nbsp;&nbsp;•&nbsp;&nbsp;
-  <a href="https://github.com/maheshmaximusmax/Max-Ip-Finder/releases/tag/v1.0.0"><strong>🍎 macOS DMG</strong></a>
+  <a href="#-how-to-use-guide"><strong>📘 How to Use</strong></a>
   &nbsp;&nbsp;•&nbsp;&nbsp;
   <a href="#-live-demo"><strong>🎬 Demo</strong></a>
 </p>
@@ -36,18 +35,92 @@
 
 ---
 
-## ⚡ Why Max Ip Finder?
+## 📦 Which File Should I Download?
 
-Most IP scanners either need Python/Java, drown you in cluttered tabs, break on factory networks, or force you to guess subnets. **Max Ip Finder** is built to open instantly, show every device clearly, and get out of your way.
+All 4 builds are available on [**Releases → v1.0.0**](https://github.com/maheshmaximusmax/Max-Ip-Finder/releases/tag/v1.0.0). Every file is self-contained (**no Python required**).
 
-| | What You Get |
-| --- | --- |
-| **One Unified IP List** | Every discovered IP shows together in a single crisp table sorted by IP address — **no PLC/Drive/HMI segregation** — with instant `Ctrl+F` search across IP, MAC, vendor, name, port & notes. |
-| **Zero Dependencies** | Just one **8.6 MB** Windows installer (or **8.5 MB** portable EXE). **No Python, no .NET SDK, no separate runtime.** Runs natively on Windows 10/11. |
-| **100% Offline & Lightweight** | Zero CDN calls, zero cloud accounts, zero telemetry. Built for isolated plant floors, control cabinets, and air-gapped laptops. |
-| **Cross-Subnet Ready** | Finds devices even when your laptop is on a **completely different subnet** (with optional Npcap), plus instant same-subnet scanning with zero extra drivers. |
-| **Safe on Live Equipment** | TCP port checks immediately close with **`RST`** (`SO_LINGER` / SYN+RST) so PLC connection slots are never held open. |
-| **Real Field Utilities** | Subnet conflict alerts, copy-ready `CMD (netsh)` & `PowerShell` static/DHCP commands, persistent notes, native **Save As** CSV/JSON export, and searchable factory default IPs (`F1`). |
+### Windows (Windows 10 / 11, 64-bit)
+
+| Software File | Size | Description & Best For |
+| --- | --- | --- |
+| [**`Max.Ip.Finder.Setup.exe`**](https://github.com/maheshmaximusmax/Max-Ip-Finder/releases/tag/v1.0.0) | **~8.65 MB** | **Recommended normal installer.** Runs a setup wizard, lets you choose **Just me** (no Admin prompt) or **All users**, creates Start Menu & Desktop shortcuts, registers in Windows *Installed apps*, and includes an uninstaller (`Uninstall Max Ip Finder.exe`). Launches faster than the portable EXE because files are already extracted. |
+| [**`Max.Ip.Finder.Portable.exe`**](https://github.com/maheshmaximusmax/Max-Ip-Finder/releases/tag/v1.0.0) | **~8.52 MB** | **No-install single EXE.** Just copy onto any Windows laptop or USB drive and double-click. Ideal for field service technicians or locked-down PCs where you don't want to install software. |
+
+### macOS (macOS 11 Big Sur or newer)
+
+| Software File | Size | Description & Best For |
+| --- | --- | --- |
+| [**`Max-Ip-Finder-macOS-arm64.dmg`**](https://github.com/maheshmaximusmax/Max-Ip-Finder/releases/tag/v1.0.0) | **~10.88 MB** | **Apple Silicon Macs** — MacBook Air/Pro, iMac, Mac mini, Mac Studio with **M1, M2, M3, or M4** chips. Drag `Max Ip Finder.app` into **Applications**. |
+| [**`Max-Ip-Finder-macOS-x86_64.dmg`**](https://github.com/maheshmaximusmax/Max-Ip-Finder/releases/tag/v1.0.0) | **~11.25 MB** | **Intel Macs** — older MacBook / iMac / Mac mini models with Intel processors. Drag `Max Ip Finder.app` into **Applications**. |
+
+> **Not sure which Mac you have?** Click the **Apple icon ()** at the top-left of your screen → **About This Mac**.
+> - Shows **Chip: Apple M1 / M2 / M3 / M4** → download `arm64.dmg`.
+> - Shows **Processor: Intel Core ...** → download `x86_64.dmg`.
+
+*(GitHub automatically replaces spaces in uploaded Windows release filenames with dots, so `Max Ip Finder Setup.exe` appears as `Max.Ip.Finder.Setup.exe`.)*
+
+---
+
+## 📘 How to Use Guide
+
+### 1. Installing & First Launch
+
+#### On Windows
+- **Using Setup (recommended):**
+  1. Double-click `Max.Ip.Finder.Setup.exe`.
+  2. If Windows SmartScreen displays *"Windows protected your PC"* (normal for unsigned open-source builds), click **More info → Run anyway**.
+  3. Choose **Just me** (no Admin required) or **All users**, pick shortcuts, and click **Install → Finish**.
+- **Using Portable:**
+  1. Put `Max.Ip.Finder.Portable.exe` anywhere (Desktop or USB drive) and double-click it.
+  2. Click **More info → Run anyway** once if SmartScreen prompts.
+- **Optional — Cross-subnet scanning on Windows:**
+  - Same-subnet discovery works immediately with **zero extra installs**.
+  - To find PLCs/devices on **different IP subnets** or with **no IP assigned (PROFINET DCP)**, install [Npcap](https://npcap.com/) with **"Install Npcap in WinPcap API-compatible Mode"** checked.
+  - If Npcap shows **"Admin Required for Layer 2"**, click **Restart as Administrator** in the top bar.
+
+#### On macOS
+1. Open the downloaded `.dmg` file (`arm64` for M1–M4, `x86_64` for Intel).
+2. Drag **`Max Ip Finder.app`** into the **`Applications`** folder shortcut inside the DMG window.
+3. On first launch, macOS Gatekeeper blocks unsigned apps if double-clicked normally — **Right-click (or Control-click) `Max Ip Finder.app` → Open → Open**.
+   *(Alternatively, run once in Terminal: `xattr -cr "/Applications/Max Ip Finder.app"`)*
+4. Click **Allow** when macOS asks for **Local Network** permission so Ethernet/Wi-Fi scans can reach devices on your LAN.
+5. **Cross-subnet scanning on macOS:** macOS already includes **`libpcap`** (no Npcap needed). Same-subnet discovery works right away; for cross-subnet Layer 2 scanning or PROFINET DCP, click **Restart as Administrator** inside the app (uses your Mac password / Touch ID prompt) or install Wireshark's `ChmodBPF` helper.
+
+---
+
+### 2. Finding IPs & MACs (Windows & macOS)
+
+1. **Connect your Ethernet cable** directly to the device, switch, or control panel (USB-C Ethernet dongles work great on MacBooks & laptops).
+2. **Select your network interface** from the **Interface** dropdown at the top-left (wired Ethernet adapters are listed first automatically). Click the refresh icon (`↻`) if you just plugged in a cable or USB adapter.
+3. **Choose a scan mode:**
+   - **`Quick Find`** — Best default. Listens passively, sends EtherNet/IP, Mitsubishi SLMP, Beckhoff ADS, and PROFINET DCP discovery broadcasts, then sweeps the most common factory & LAN subnets (or your adapter's local subnet in Standard Mode).
+   - **`Full 192.168`** *(Layer 2 mode)* — Sweeps all 256 `/24` subnets of `192.168.0.0/16` (65,024 hosts) when you have no idea what subnet a device is on.
+   - **`Watch`** — Live continuous monitor. Click **Watch**, then power-cycle or plug in the device to catch its IP the instant it boots.
+   - **`Custom`** — Scan specific subnets, ranges, or single IPs (examples: `10.0.0.0/24`, `172.16.1.1 - 172.16.1.254`, `192.168.50.10`).
+4. **View & search everything in one place:** All discovered IPs appear together in one table sorted naturally by IP address — no category segregation. Press **`Ctrl+F`** (Windows) or **`Cmd+F`** (Mac) to filter by IP, MAC, vendor, station/product name, port, or note.
+
+---
+
+### 3. Inspecting Ports, Copying Commands & Exporting
+
+Click any row to open the **Device Inspector** drawer on the right:
+
+- **Copy IP / Copy MAC:** Hover any row or use the top buttons inside the drawer.
+- **Verify Ports:** Probes **29 industrial & management TCP ports** plus ping/RTT latency safely (closes sockets with **`RST`** immediately so live PLC connection slots are never held open). Use **Verify All** in the toolbar to check all listed devices (click **Stop** anytime).
+- **Open Web UI:** When port `80` or `443` responds, click **Open Web UI ↗** to launch the device's built-in web page.
+- **Set Your Laptop's IP to Connect:** Copy the auto-generated command right from the drawer:
+  - **Windows:** Choose **`CMD (netsh)`** or **`PowerShell`**, run as Admin to assign a static IP on the device's subnet, and use the **Restore DHCP** command below it when finished.
+  - **macOS:** Copy the **`sudo networksetup -setmanual ...`** command into Terminal, and **`sudo networksetup -setdhcp ...`** when finished.
+- **Field Notes:** Save labels like `"Line 2 Packaging FX5U"` — notes persist across restarts and are included in exports.
+- **Export:** Click **CSV** or **JSON** to save the table via the native Save dialog.
+- **Factory Default IPs (`F1`):** Opens a searchable 20-brand commissioning reference — click any default IP to copy it.
+
+---
+
+### 4. Uninstalling
+
+- **Windows:** Go to **Settings → Apps → Installed apps → Max Ip Finder → Uninstall** (or run `Uninstall Max Ip Finder.exe`). Your saved notes are kept unless you check the box to remove them. For Portable mode, simply delete the EXE file.
+- **macOS:** Quit Max Ip Finder and drag **`Max Ip Finder.app`** from **Applications** to the **Trash**. (Optional data folder: `~/Library/Application Support/Max Ip Finder/`.)
 
 ---
 
@@ -59,66 +132,49 @@ Most IP scanners either need Python/Java, drown you in cluttered tabs, break on 
   </a>
   <br />
   <sub>
-    Click above to open the release page and watch/download the full HD recording (<code>Max_Ip_Finder_Demo.mp4</code>, 1918×1018).
+    Full-resolution screen recording: <code>Max_Ip_Finder_Demo.mp4</code> (if uploaded on Releases).
   </sub>
 </div>
 
 ---
 
-## 📦 Download & Install
+## ⚡ Key Features
 
-Get the latest release from [**Releases → v1.0.0**](https://github.com/maheshmaximusmax/Max-Ip-Finder/releases/tag/v1.0.0):
-
-| Edition | File | Best For |
-| --- | --- | --- |
-| **Windows Installer** | `Max Ip Finder Setup.exe` | Normal Windows 10/11 installation (Start Menu & Desktop shortcuts, Installed Apps uninstaller, **Just me** with no Admin UAC or **All users**). |
-| **Windows Portable** | `Max Ip Finder Portable.exe` | Field laptops & USB toolkits — copy and double-click, zero install needed. |
-| **macOS Apple Silicon** | `Max-Ip-Finder-macOS-arm64.dmg` | M1 / M2 / M3 / M4 Macs — drag **Max Ip Finder.app** into **Applications**. |
-| **macOS Intel** | `Max-Ip-Finder-macOS-x86_64.dmg` | Older Intel Macs — drag **Max Ip Finder.app** into **Applications**. |
-
-### Quick Start (3 Steps)
-1. **Launch** Max Ip Finder and pick your Ethernet (or Wi-Fi) interface.
-2. **Click `Quick Find`** — all active IPs & MACs appear in one clean, live table.
-3. **Click any row** to inspect open ports, ping/RTT, copy IP/MAC, add a field note, or copy ready-made PC/Mac IP setup commands.
-
-> **First-launch notes (unsigned builds):**
-> - **Windows:** SmartScreen may show *"Windows protected your PC"* once — click **More info → Run anyway**.
-> - **macOS:** Drag into **Applications**, then **Right-click → Open** once (or run `xattr -cr "/Applications/Max Ip Finder.app"`). Allow **Local Network** access when macOS prompts so LAN scans work.
+- **Unified IP list:** Every discovered IP appears together sorted by IP address — no PLC/Drive/HMI category segregation.
+- **Zero dependencies:** No Python, no .NET SDK, no separate runtime needed on Windows or macOS.
+- **100% offline & lightweight:** Zero external CDN calls, zero telemetry, ~8.5 MB on Windows / ~11 MB DMG on macOS.
+- **Safe on live equipment:** TCP port checks close immediately with `RST` (`SO_LINGER` / SYN+RST).
+- **Subnet conflict detection:** Warns automatically if Wi-Fi or another active adapter overlaps a discovered device's subnet.
+- **Light & dark themes**, single-instance window focus, and full keyboard navigation.
 
 ---
 
 ## 🔍 Supported Protocols & Brands
 
-Whether you are searching for a home/office LAN host or troubleshooting a factory panel, Max Ip Finder combines standard ARP/port discovery with native industrial protocols:
-
 | Protocol / Method | Port / EtherType | Devices & Brands Covered |
 | --- | --- | --- |
-| **Layer 2 / Native Windows ARP** | `0x0806` / `SendARP` | **Any IPv4 LAN device** (PCs, routers, printers, cameras, switches, PLCs, VFDs, HMIs, DCS) |
+| **Layer 2 / Native ARP** | `0x0806` / `SendARP` / `arp` | **Any IPv4 LAN device** (PCs, routers, printers, cameras, switches, PLCs, VFDs, HMIs, DCS) |
 | **EtherNet/IP CIP ListIdentity** | UDP `44818` | Rockwell / Allen-Bradley, ABB, Schneider Electric, Yaskawa, FANUC, Cognex, Keyence, Danfoss, Omron |
 | **Mitsubishi SLMP Node Search** | `0x0E30` | MELSEC FX5U, iQ-F, iQ-R, Q, L, GOT HMIs, MR servos |
 | **Beckhoff TwinCAT ADS Discovery** | UDP `48899` | Beckhoff CX / TwinCAT IPC controllers (returns **AMS Net ID**) |
-| **PROFINET DCP Identify All** *(Npcap)* | `0x8892` | Siemens (S7-1200/1500, SINAMICS, SCALANCE), Phoenix Contact, Festo, WAGO, SEW-Eurodrive, Lenze, ABB, Danfoss — even with **no IP assigned** |
-| **LLDP & DHCP/BOOTP Passive** *(Npcap)* | `0x88CC` / UDP `67,68` | Managed switches, HMIs, PLCs & drives announcing hostnames and IPs |
+| **PROFINET DCP Identify All** *(L2)* | `0x8892` | Siemens (S7-1200/1500, SINAMICS, SCALANCE), Phoenix Contact, Festo, WAGO, SEW-Eurodrive, Lenze, ABB, Danfoss — even with **no IP assigned** |
+| **LLDP & DHCP/BOOTP Passive** *(L2)* | `0x88CC` / UDP `67,68` | Managed switches, HMIs, PLCs & drives announcing hostnames and IPs |
 | **29-Port Safe TCP Check** | `RST` close | S7 (`102`), Modbus/TCP (`502`), MELSOFT (`5562`), SLMP (`5007`), EtherNet/IP (`44818`), OPC UA (`4840`), ADS (`48898`), Omron FINS (`9600`), FANUC FOCAS (`8193`), GE SRTP (`18245`), PCWorx (`1962`), CODESYS (`1217`/`2455`), Yokogawa (`12289`), DNP3 (`20000`), IEC-104 (`2404`), BACnet (`47808`), HTTP/HTTPS, SSH, Telnet, FTP, VNC, RDP |
 
 Includes **75 verified vendor MAC OUI prefixes** and a searchable **20-brand factory default IP table** (`F1`).
 
 ---
 
-## 🛠 Standard Mode vs Layer 2 Mode (Npcap)
+## 🛠 Standard Mode vs Layer 2 Mode
 
-| Feature | Standard Mode *(No Extra Install)* | Layer 2 Mode *(Optional Npcap)* |
+| Feature | Standard Mode *(No Admin / No Extra Install)* | Layer 2 Mode *(Npcap on Windows · Admin/ChmodBPF on Mac)* |
 | --- | :---: | :---: |
 | Same-subnet ARP sweep, MAC & RTT latency | ✅ | ✅ |
 | Same-subnet EtherNet/IP, SLMP & Beckhoff ADS | ✅ | ✅ |
 | 29-port TCP verification (slot-safe `RST`) | ✅ | ✅ |
-| Cross-subnet discovery (different PC IP) | — | ✅ |
+| Cross-subnet discovery (different PC/Mac IP) | — | ✅ |
 | PROFINET DCP (devices with no IP assigned) | — | ✅ |
 | Full passive plug-in / boot Watch mode | Limited | ✅ |
-
-> **Layer 2 note:**
-> - **Windows:** Npcap is **not** bundled because its free license prohibits redistribution. Same-subnet scanning works out of the box with zero extra installs. For cross-subnet scanning or PROFINET DCP, install Npcap from [npcap.com](https://npcap.com/) with *"Install Npcap in WinPcap API-compatible Mode"* enabled. If your Npcap install restricts access to Admins, click the in-app **Restart as Administrator** button.
-> - **macOS:** Built-in **`libpcap`** is already included with macOS (no Npcap needed). Same-subnet discovery works immediately; for cross-subnet Layer 2 scanning or PROFINET DCP, click **Restart as Administrator** (uses the native macOS password / Touch ID prompt) or install Wireshark's `ChmodBPF` helper.
 
 ---
 
@@ -126,14 +182,14 @@ Includes **75 verified vendor MAC OUI prefixes** and a searchable **20-brand fac
 
 | Shortcut | Action |
 | --- | --- |
-| `Ctrl + F` | Focus search bar (filter IP, MAC, vendor, name, port, note) |
+| `Ctrl + F` / `Cmd + F` | Focus search bar |
 | `↑` / `↓` | Move selection through discovered devices |
 | `F1` | Open searchable factory default IPs & protocols reference |
 | `Esc` | Close modal or device inspector drawer |
 
 ---
 
-## 💻 Command-Line & Silent Install
+## 💻 Command-Line & Custom Vendor OUIs
 
 ```powershell
 # Open in default web browser instead of native desktop window
@@ -142,40 +198,33 @@ Includes **75 verified vendor MAC OUI prefixes** and a searchable **20-brand fac
 # Run headless terminal scan and verify ports
 .\Max` Ip` Finder.exe --cli-scan --adapter "Ethernet" --verify
 
-# Verify bundled UI, WebView2 imports, APIs, and exports
+# Verify bundled UI, WebView imports, APIs, and exports
 .\Max` Ip` Finder.exe --self-test
 
-# Silent install (IT / fleet deployment)
-.\Max` Ip` Finder` Setup.exe /S /DIR="C:\Tools\Max Ip Finder"
+# Silent install on Windows (IT / fleet deployment)
+.\Max.Ip.Finder.Setup.exe /S /DIR="C:\Tools\Max Ip Finder"
 ```
 
-### Custom Vendor MAC OUIs
-Click the folder icon in the top bar (opens `%LOCALAPPDATA%\Max Ip Finder\`) and create `custom_oui.json`:
+### Custom Vendor MAC OUIs & User Data
+- **Windows:** `%LOCALAPPDATA%\Max Ip Finder\`
+- **macOS:** `~/Library/Application Support/Max Ip Finder/`
+
+Click the folder icon in the top bar to open it. Create `custom_oui.json` to map extra MAC prefixes:
 ```json
 {
   "AA:BB:CC": ["Custom Brand", "PLC"]
 }
 ```
-Device notes persist automatically in `%LOCALAPPDATA%\Max Ip Finder\notes.json`.
 
 ---
 
-## ❓ FAQ
+## ❓ Troubleshooting & FAQ
 
-**Does Max Ip Finder need Python installed?**  
-No. Everything is bundled inside the single `Setup.exe` (8.64 MB) or `Portable.exe` (8.51 MB).
-
-**Can it find devices when my laptop is on a different IP subnet?**  
-Yes — install [Npcap](https://npcap.com/) (WinPcap API-compatible Mode). Without Npcap, it still discovers all same-subnet devices immediately.
-
-**Does it work offline with no internet?**  
-Yes. 100% offline, zero external CDNs, zero telemetry.
-
-**Does it work for normal LAN / Wi-Fi IP finding, not just PLCs?**  
-Yes. Every IPv4 device on the network (routers, switches, PCs, cameras, printers, embedded boards, PLCs, drives) appears together in one unified list.
-
-**How do I uninstall it?**  
-Remove **Max Ip Finder** from Windows **Settings → Apps → Installed apps** (or run `Uninstall Max Ip Finder.exe`). Your saved notes are kept unless you check the option to remove them.
+- **No devices found on Ethernet?** Check the link LED pill next to the Interface dropdown — confirm it says **Link Up** and you picked the wired Ethernet adapter (not Wi-Fi). If your PC is on a different subnet, enable Layer 2 Mode (install Npcap on Windows, or click **Restart as Administrator** on macOS).
+- **Can't connect to a device even though it's listed?** Check the **Subnet** column. If it shows **Conflict** (e.g., Wi-Fi shares `192.168.1.x`), temporarily turn off Wi-Fi. If it shows **Diff Subnet**, copy the static IP command from the Inspector Drawer.
+- **macOS blocks LAN devices?** Open **System Settings → Privacy & Security → Local Network** and make sure **Max Ip Finder** is switched **ON**.
+- **Does it need Python?** No — Windows EXEs and macOS DMGs are 100% self-contained.
+- **Does it work offline?** Yes — zero internet required, zero telemetry.
 
 ---
 
@@ -200,7 +249,7 @@ chmod +x build_mac.sh
 ./build_mac.sh
 ```
 
-Run checks:
+Run tests:
 ```powershell
 python -m unittest discover -s tests -v
 node --check ui/app.js
