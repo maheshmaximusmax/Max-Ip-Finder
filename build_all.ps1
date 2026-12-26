@@ -4,6 +4,7 @@ if (Test-Path Variable:PSNativeCommandUseErrorActionPreference) {
 }
 $root = Split-Path -Parent $MyInvocation.MyCommand.Path
 Set-Location -LiteralPath $root
+New-Item -ItemType Directory -Force -Path (Join-Path $root 'build'), (Join-Path $root 'release') | Out-Null
 
 $csc = 'C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe'
 if (-not (Test-Path -LiteralPath $csc)) {
