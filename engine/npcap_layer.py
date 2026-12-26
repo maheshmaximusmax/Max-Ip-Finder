@@ -1,16 +1,21 @@
-"""Pure-Python ctypes wrapper around Npcap's wpcap.dll for Layer 2 PLC discovery.
+"""Cross-platform ctypes wrapper around Npcap (Windows wpcap.dll) / libpcap (macOS/Linux).
 
-Handles missing Npcap, Admin-only restricted Npcap, and driver-stopped states cleanly
+Handles missing Npcap, Admin/root-restricted BPF/Npcap access, and driver-stopped states
 without bundling or redistributing any Npcap files.
 """
 
 from __future__ import annotations
 
 import ctypes
+import ctypes.util
 import os
 import socket
+import sys
 import threading
 from typing import Any
+
+IS_WINDOWS = os.name == "nt"
+IS_MACOS = sys.platform == "darwin"
 
 NPCAP_DIRS = [
     r"C:\Windows\System32\Npcap",
@@ -20,8 +25,24 @@ NPCAP_DIRS = [
 PCAP_IF_LOOPBACK = 0x00000001
 
 
-class _sockaddr(ctypes.Structure):
-    _fields_ = [("sa_family", ctypes.c_ushort), ("sa_data", ctypes.c_ubyte * 14)]
+# Darwin/BSD struct sockaddr has leading sa_len (1 byte) + sa_family (1 byte),
+# whereas Windows has sa_family (2 bytes). Using the wrong layout breaks IPv4 parsing.
+if IS_WINDOWS:
+    class _sockaddr(ctypes.Structure):
+        _fields_ = [("sa_family", ctypes.c_ushort), ("sa_data", ctypes.c_ubyte * 14)]
+
+    class _timeval(ctypes.Structure):
+        _fields_ = [("tv_sec", ctypes.c_long), ("tv_usec", ctypes.c_long)]
+else:
+    class _sockaddr(ctypes.Structure):
+        _fields_ = [
+            ("sa_len", ctypes.c_ubyte),
+            ("sa_family", ctypes.c_ubyte),
+            ("sa_data", ctypes.c_ubyte * 14),
+        ]
+
+    class _timeval(ctypes.Structure):
+        _fields_ = [("tv_sec", ctypes.c_long), ("tv_usec", ctypes.c_int)]
 
 
 class _pcap_addr(ctypes.Structure):
@@ -50,10 +71,6 @@ _pcap_if._fields_ = [
 ]
 
 
-class _timeval(ctypes.Structure):
-    _fields_ = [("tv_sec", ctypes.c_long), ("tv_usec", ctypes.c_long)]
-
-
 class _pcap_pkthdr(ctypes.Structure):
     _fields_ = [
         ("ts", _timeval),
@@ -68,23 +85,28 @@ _load_lock = threading.Lock()
 
 
 def is_admin() -> bool:
-    """Return True if the current Windows process holds Administrator privileges."""
-    if os.name != "nt":
-        return False
+    """Return True if the current process holds Administrator (Windows) or root (macOS/Linux)."""
+    if IS_WINDOWS:
+        try:
+            return bool(ctypes.windll.shell32.IsUserAnAdmin())
+        except Exception:
+            return False
     try:
-        return bool(ctypes.windll.shell32.IsUserAnAdmin())
-    except Exception:
+        return os.geteuid() == 0
+    except AttributeError:
         return False
 
 
 def is_npcap_installed() -> bool:
-    """Return True if Npcap DLLs appear installed on this machine."""
-    for d in NPCAP_DIRS:
-        if os.path.isfile(os.path.join(d, "wpcap.dll")):
-            return True
-    if os.path.isfile(r"C:\Program Files\Npcap\npcap.sys"):
-        return True
-    return False
+    """Return True if Npcap (Windows) or built-in libpcap (macOS/Linux) is present."""
+    if IS_WINDOWS:
+        for d in NPCAP_DIRS:
+            if os.path.isfile(os.path.join(d, "wpcap.dll")):
+                return True
+        return os.path.isfile(r"C:\Program Files\Npcap\npcap.sys")
+    if IS_MACOS:
+        return os.path.isfile("/usr/lib/libpcap.dylib") or bool(ctypes.util.find_library("pcap"))
+    return bool(ctypes.util.find_library("pcap"))
 
 
 def _configure_lib(lib: Any) -> None:
@@ -113,38 +135,53 @@ def _configure_lib(lib: Any) -> None:
 
 
 def load_wpcap() -> Any:
-    """Load wpcap.dll lazily and safely. Returns CDLL or None."""
+    """Load wpcap.dll (Windows) or libpcap (macOS/Linux) lazily and safely."""
     global _wpcap, _wpcap_error
     if _wpcap is not None:
         return _wpcap
     with _load_lock:
         if _wpcap is not None:
             return _wpcap
-        for d in NPCAP_DIRS:
-            dll_path = os.path.join(d, "wpcap.dll")
-            if os.path.isfile(dll_path):
-                try:
-                    os.add_dll_directory(d)
-                except (OSError, AttributeError):
-                    pass
-                try:
-                    lib = ctypes.CDLL(dll_path)
-                    _configure_lib(lib)
-                    _wpcap = lib
-                    _wpcap_error = ""
-                    return _wpcap
-                except OSError as exc:
-                    _wpcap_error = str(exc)
-                    return None
-        try:
-            lib = ctypes.CDLL("wpcap.dll")
-            _configure_lib(lib)
-            _wpcap = lib
-            _wpcap_error = ""
-            return _wpcap
-        except OSError as exc:
-            _wpcap_error = f"Npcap not installed ({exc})"
-            return None
+
+        candidates: list[str] = []
+        if IS_WINDOWS:
+            for d in NPCAP_DIRS:
+                dll_path = os.path.join(d, "wpcap.dll")
+                if os.path.isfile(dll_path):
+                    try:
+                        os.add_dll_directory(d)
+                    except (OSError, AttributeError):
+                        pass
+                    candidates.append(dll_path)
+            candidates.append("wpcap.dll")
+        elif IS_MACOS:
+            candidates.append("/usr/lib/libpcap.dylib")
+            found = ctypes.util.find_library("pcap")
+            if found and found not in candidates:
+                candidates.append(found)
+        else:
+            found = ctypes.util.find_library("pcap")
+            if found:
+                candidates.append(found)
+            candidates.extend(["libpcap.so.0.8", "libpcap.so"])
+
+        last_err = ""
+        for path in candidates:
+            try:
+                lib = ctypes.CDLL(path)
+                _configure_lib(lib)
+                _wpcap = lib
+                _wpcap_error = ""
+                return _wpcap
+            except OSError as exc:
+                last_err = str(exc)
+
+        _wpcap_error = (
+            f"Npcap not installed ({last_err})"
+            if IS_WINDOWS
+            else f"libpcap unavailable ({last_err})"
+        )
+        return None
 
 
 def _extract_ipv4(sa_ptr: Any) -> str | None:
@@ -157,7 +194,7 @@ def _extract_ipv4(sa_ptr: Any) -> str | None:
 
 
 def list_npcap_devices() -> list[dict[str, Any]]:
-    """Enumerate Npcap capture devices (returns empty list if unavailable)."""
+    """Enumerate libpcap / Npcap capture devices (returns empty list if unavailable)."""
     lib = load_wpcap()
     if lib is None:
         return []
@@ -178,7 +215,12 @@ def list_npcap_devices() -> list[dict[str, Any]]:
             name = d.name.decode("utf-8", errors="replace") if d.name else ""
             desc = d.description.decode("utf-8", errors="replace") if d.description else ""
             flags = int(d.flags)
-            is_loopback = bool(flags & PCAP_IF_LOOPBACK) or ("loopback" in name.lower()) or ("loopback" in desc.lower())
+            is_loopback = (
+                bool(flags & PCAP_IF_LOOPBACK)
+                or name in ("lo", "lo0")
+                or ("loopback" in name.lower())
+                or ("loopback" in desc.lower())
+            )
             ips: list[str] = []
             a = d.addresses
             while a:
@@ -199,8 +241,21 @@ def list_npcap_devices() -> list[dict[str, Any]]:
     return devices
 
 
+def _can_open_bpf_macos() -> bool:
+    """Quickly check whether /dev/bpf0 is readable/writable (True when root or ChmodBPF)."""
+    if not IS_MACOS:
+        return True
+    if is_admin():
+        return True
+    for idx in range(4):
+        path = f"/dev/bpf{idx}"
+        if os.path.exists(path):
+            return os.access(path, os.R_OK | os.W_OK)
+    return False
+
+
 def npcap_status(npcap_devs: list[dict[str, Any]] | None = None) -> dict[str, Any]:
-    """Return structured status of the Npcap Layer 2 driver and privileges."""
+    """Return structured status of Layer 2 capture driver (Npcap on Windows, libpcap on macOS)."""
     installed = is_npcap_installed()
     lib = load_wpcap()
     available = lib is not None
@@ -208,35 +263,52 @@ def npcap_status(npcap_devs: list[dict[str, Any]] | None = None) -> dict[str, An
     devs = npcap_devs if npcap_devs is not None else (list_npcap_devices() if available else [])
     physical = [d for d in devs if not d.get("is_loopback")]
     physical_count = len(physical)
-    ready = available and physical_count > 0
-    restricted = available and physical_count == 0 and not admin
+    bpf_ok = _can_open_bpf_macos() if IS_MACOS else True
+
+    ready = available and physical_count > 0 and bpf_ok
+    restricted = available and not admin and (physical_count == 0 or not bpf_ok)
     driver_issue = available and physical_count == 0 and admin
 
-    if ready:
-        mode_label = "Layer 2 Ready (Npcap)"
-        detail = f"{physical_count} capture adapter(s) available for cross-subnet discovery."
-    elif restricted:
-        mode_label = "Admin Required for Layer 2"
-        detail = (
-            "Npcap is installed, likely with 'Restrict access to Administrators only'. "
-            "Restart Max Ip Finder as Administrator for cross-subnet scanning, or continue "
-            "using same-subnet standard discovery."
-        )
-    elif driver_issue:
-        mode_label = "Npcap Found — No Capture Devices"
-        detail = (
-            "Npcap loaded, but returned no physical network adapters. "
-            "Reinstall or repair Npcap (with WinPcap API-compatible mode) if cross-subnet scanning is needed."
-        )
-    elif installed and not available:
-        mode_label = "Npcap Load Failed"
-        detail = _wpcap_error or "Npcap appears installed but wpcap.dll could not be loaded."
+    if IS_MACOS:
+        if ready:
+            mode_label = "Layer 2 Ready (libpcap)"
+            detail = f"{physical_count} capture interface(s) available via macOS libpcap for cross-subnet discovery."
+        elif restricted:
+            mode_label = "Admin Required for Layer 2"
+            detail = (
+                "macOS built-in libpcap requires Administrator privileges to open /dev/bpf* "
+                "(unless Wireshark ChmodBPF is installed). Restart as Administrator for cross-subnet "
+                "scanning, or continue with same-subnet standard discovery."
+            )
+        else:
+            mode_label = "Standard Mode (No libpcap)"
+            detail = _wpcap_error or "Same-subnet discovery works without extra installs."
     else:
-        mode_label = "Standard Mode (No Npcap)"
-        detail = (
-            "Same-subnet discovery (EtherNet/IP, Mitsubishi SLMP, Beckhoff ADS, ARP & port check) "
-            "works without extra installs. Install Npcap to scan PLCs on different subnets or with no IP."
-        )
+        if ready:
+            mode_label = "Layer 2 Ready (Npcap)"
+            detail = f"{physical_count} capture adapter(s) available for cross-subnet discovery."
+        elif restricted:
+            mode_label = "Admin Required for Layer 2"
+            detail = (
+                "Npcap is installed, likely with 'Restrict access to Administrators only'. "
+                "Restart Max Ip Finder as Administrator for cross-subnet scanning, or continue "
+                "using same-subnet standard discovery."
+            )
+        elif driver_issue:
+            mode_label = "Npcap Found — No Capture Devices"
+            detail = (
+                "Npcap loaded, but returned no physical network adapters. "
+                "Reinstall or repair Npcap (with WinPcap API-compatible mode) if cross-subnet scanning is needed."
+            )
+        elif installed and not available:
+            mode_label = "Npcap Load Failed"
+            detail = _wpcap_error or "Npcap appears installed but wpcap.dll could not be loaded."
+        else:
+            mode_label = "Standard Mode (No Npcap)"
+            detail = (
+                "Same-subnet discovery (EtherNet/IP, Mitsubishi SLMP, Beckhoff ADS, ARP & port check) "
+                "works without extra installs. Install Npcap to scan PLCs on different subnets or with no IP."
+            )
 
     return {
         "installed": installed,
@@ -246,6 +318,7 @@ def npcap_status(npcap_devs: list[dict[str, Any]] | None = None) -> dict[str, An
         "driver_issue": driver_issue,
         "physical_count": physical_count,
         "is_admin": admin,
+        "backend": "libpcap" if not IS_WINDOWS else "npcap",
         "mode_label": mode_label,
         "detail": detail,
         "error": _wpcap_error,
@@ -262,7 +335,7 @@ class PcapSession:
         self.timeout_ms = timeout_ms
         self._lib = load_wpcap()
         if self._lib is None:
-            raise RuntimeError(_wpcap_error or "Npcap is not available")
+            raise RuntimeError(_wpcap_error or "Packet capture library is not available")
         self._handle = None
         self._hdr = ctypes.POINTER(_pcap_pkthdr)()
         self._data = ctypes.POINTER(ctypes.c_ubyte)()
@@ -278,7 +351,7 @@ class PcapSession:
         )
         if not handle:
             msg = errbuf.value.decode("utf-8", errors="replace").strip()
-            raise RuntimeError(f"Failed to open capture adapter: {msg or 'Access denied or adapter unavailable'}")
+            raise RuntimeError(f"Failed to open capture interface: {msg or 'Permission denied (try Administrator)'}")
         self._handle = handle
         self._lib.pcap_setnonblock(self._handle, 1, errbuf)
         return self

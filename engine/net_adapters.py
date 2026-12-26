@@ -1,4 +1,4 @@
-"""Network adapter enumeration, GUID-accurate Npcap matching, SendARP, and subnet analysis."""
+"""Cross-platform network adapter enumeration, Npcap/libpcap matching, ARP probing & subnet analysis."""
 
 from __future__ import annotations
 
@@ -8,36 +8,60 @@ import os
 import re
 import socket
 import struct
+import subprocess
+import sys
 import time
 from typing import Any
 
 import psutil
 
+IS_WINDOWS = os.name == "nt"
+IS_MACOS = sys.platform == "darwin"
+
 _GUID_RE = re.compile(r"\{[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}\}")
+_MAC_RE = re.compile(r"([0-9A-Fa-f]{1,2}(?:[:-][0-9A-Fa-f]{1,2}){5})")
+_PING_RTT_RE = re.compile(r"time[=<]\s*([\d.]+)\s*ms", re.IGNORECASE)
 
 
 def _is_wifi(name: str, desc: str) -> bool:
     text = f"{name} {desc}".lower()
-    return any(k in text for k in ("wi-fi", "wifi", "wireless", "wlan", "802.11"))
+    return any(k in text for k in ("wi-fi", "wifi", "wireless", "wlan", "802.11", "airport"))
 
 
 def _is_virtual(name: str, desc: str) -> bool:
+    nl = name.lower()
+    if IS_MACOS and (
+        nl in ("lo0", "gif0", "stf0", "awdl0", "llw0", "ap1", "XHC20".lower())
+        or nl.startswith(("utun", "anpi", "bridge", "ipsec", "feth", "pktap"))
+    ):
+        return True
     text = f"{name} {desc}".lower()
     return any(k in text for k in (
         "virtual", "loopback", "vmware", "virtualbox", "hyper-v", "wsl",
         "tunnel", "wan miniport", "wi-fi direct", "plcsim", "bluetooth", "vethernet",
         "tap-windows", "wintun", "wireguard", "nordlynx", "tailscale", "zerotier",
-        "npcap loopback",
+        "npcap loopback", "docker", "veth",
     ))
 
 
 def _norm_mac(mac: str | None) -> str:
+    """Normalize MAC address with zero-padded octets (handles macOS '8:0:6:...' format)."""
     if not mac:
         return ""
-    cleaned = mac.strip().replace("-", ":").upper()
+    cleaned = mac.strip().replace("-", ":")
     if len(cleaned) == 12 and ":" not in cleaned:
-        cleaned = ":".join(cleaned[i:i + 2] for i in range(0, 12, 2))
-    return cleaned
+        try:
+            bytes.fromhex(cleaned)
+            return ":".join(cleaned[i:i + 2].upper() for i in range(0, 12, 2))
+        except ValueError:
+            return ""
+    parts = cleaned.split(":")
+    if len(parts) != 6:
+        return ""
+    try:
+        return ":".join(f"{int(p, 16):02X}" for p in parts)
+    except ValueError:
+        return ""
 
 
 def _extract_guid(text: str) -> str:
@@ -46,23 +70,18 @@ def _extract_guid(text: str) -> str:
 
 
 def _windows_adapter_registry_map() -> dict[str, dict[str, str]]:
-    """Map Windows adapter friendly names (e.g. 'Ethernet 2') -> {guid, description} via Registry.
-
-    100% struct-safe across 32/64-bit Windows and works even when an adapter has no IPv4 address.
-    """
+    """Map Windows adapter friendly names (e.g. 'Ethernet 2') -> {guid, description} via Registry."""
     result: dict[str, dict[str, str]] = {}
-    if os.name != "nt":
+    if not IS_WINDOWS:
         return result
     try:
         import winreg
     except ImportError:
         return result
 
-    net_class = r"SYSTEM\CurrentControlSet\Control\Network\{4D36E972-E325-11CE-BFC1-08002BE10318}"
-    desc_by_guid: dict[str, str] = {}
     access = winreg.KEY_READ | getattr(winreg, "KEY_WOW64_64KEY", 0)
+    desc_by_guid: dict[str, str] = {}
 
-    # Adapter class descriptions live under {4D36E972-...}\0001..NNNN
     nic_class = r"SYSTEM\CurrentControlSet\Control\Class\{4D36E972-E325-11CE-BFC1-08002BE10318}"
     try:
         with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, nic_class, 0, access) as root:
@@ -87,7 +106,7 @@ def _windows_adapter_registry_map() -> dict[str, dict[str, str]]:
     except OSError:
         pass
 
-    # Friendly names live under Control\Network\{4D36E972-...}\{GUID}\Connection
+    net_class = r"SYSTEM\CurrentControlSet\Control\Network\{4D36E972-E325-11CE-BFC1-08002BE10318}"
     try:
         with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, net_class, 0, access) as root:
             idx = 0
@@ -117,13 +136,42 @@ def _windows_adapter_registry_map() -> dict[str, dict[str, str]]:
     return result
 
 
+def _macos_hardware_port_map() -> dict[str, str]:
+    """Map BSD interface names (e.g. 'en0', 'en5') -> hardware port label via networksetup."""
+    mapping: dict[str, str] = {}
+    if not IS_MACOS:
+        return mapping
+    try:
+        out = subprocess.run(
+            ["networksetup", "-listallhardwareports"],
+            capture_output=True,
+            text=True,
+            timeout=3,
+        ).stdout
+    except Exception:
+        return mapping
+
+    cur_port = ""
+    for line in out.splitlines():
+        s = line.strip()
+        if s.startswith("Hardware Port:"):
+            cur_port = s.split(":", 1)[1].strip()
+        elif s.startswith("Device:") and cur_port:
+            dev = s.split(":", 1)[1].strip()
+            mapping[dev] = cur_port
+            cur_port = ""
+    return mapping
+
+
 def list_adapters(npcap_devs: list[dict[str, Any]] | None = None) -> list[dict[str, Any]]:
-    """Return enriched network adapters list, prioritized for wired Ethernet PLC adapters."""
+    """Return enriched network adapters list, prioritized for wired Ethernet adapters."""
     stats = psutil.net_if_stats()
     addrs = psutil.net_if_addrs()
-    reg_map = _windows_adapter_registry_map()
+    reg_map = _windows_adapter_registry_map() if IS_WINDOWS else {}
+    mac_ports = _macos_hardware_port_map() if IS_MACOS else {}
 
     npcap_list = [d for d in (npcap_devs or []) if not d.get("is_loopback")]
+    npcap_by_name: dict[str, dict[str, Any]] = {d["name"]: d for d in npcap_list if d.get("name")}
     npcap_by_guid: dict[str, dict[str, Any]] = {}
     npcap_by_ip: dict[str, dict[str, Any]] = {}
     for d in npcap_list:
@@ -135,6 +183,8 @@ def list_adapters(npcap_devs: list[dict[str, Any]] | None = None) -> list[dict[s
 
     adapters: list[dict[str, Any]] = []
     for name, addr_list in addrs.items():
+        if name in ("lo", "lo0"):
+            continue
         st = stats.get(name)
         is_up = bool(st.isup) if st else False
         speed = int(st.speed) if st else 0
@@ -158,9 +208,12 @@ def list_adapters(npcap_devs: list[dict[str, Any]] | None = None) -> list[dict[s
         reg_info = reg_map.get(name.strip().lower(), {})
         guid = reg_info.get("guid", "")
         reg_desc = reg_info.get("description", "")
+        mac_desc = mac_ports.get(name, "")
 
-        # Deterministic match order: GUID -> IPv4 -> description match
-        npcap_dev = npcap_by_guid.get(guid) if guid else None
+        # Deterministic match order: exact BSD name (macOS/Linux) -> GUID (Windows) -> IPv4 -> description
+        npcap_dev = npcap_by_name.get(name)
+        if npcap_dev is None and guid:
+            npcap_dev = npcap_by_guid.get(guid)
         if npcap_dev is None and ipv4:
             npcap_dev = npcap_by_ip.get(ipv4)
         if npcap_dev is None and reg_desc:
@@ -171,11 +224,19 @@ def list_adapters(npcap_devs: list[dict[str, Any]] | None = None) -> list[dict[s
                     npcap_dev = d
                     break
 
-        desc = (npcap_dev["description"] if npcap_dev and npcap_dev.get("description") else "") or reg_desc or name
+        desc = (
+            mac_desc
+            or (npcap_dev["description"] if npcap_dev and npcap_dev.get("description") else "")
+            or reg_desc
+            or name
+        )
         npcap_name = npcap_dev["name"] if npcap_dev else ""
 
         is_wifi = _is_wifi(name, desc)
         is_virtual = _is_virtual(name, desc)
+        if is_virtual and IS_MACOS and not ipv4:
+            # Skip idle macOS internal virtual tunnels/awdl/llw interfaces from cluttering dropdown
+            continue
         if is_virtual and "loopback" in f"{name} {desc}".lower():
             continue
 
@@ -189,9 +250,11 @@ def list_adapters(npcap_devs: list[dict[str, Any]] | None = None) -> list[dict[s
             except ValueError:
                 cidr = ""
 
+        # On macOS, `service_name` (from networksetup) matches what `sudo networksetup -setmanual` expects
         adapters.append({
             "id": name,
             "name": name,
+            "service_name": mac_desc or name,
             "description": desc,
             "guid": guid,
             "mac": mac,
@@ -208,7 +271,6 @@ def list_adapters(npcap_devs: list[dict[str, Any]] | None = None) -> list[dict[s
             "has_npcap": bool(npcap_name),
         })
 
-    # Rank: active wired Ethernet with Npcap first, then active wired, then active Wi-Fi
     def sort_key(a: dict[str, Any]) -> tuple[int, int, int, int, str]:
         return (
             0 if (a["is_up"] and not a["is_wifi"] and not a["is_virtual"]) else 1,
@@ -223,11 +285,8 @@ def list_adapters(npcap_devs: list[dict[str, Any]] | None = None) -> list[dict[s
 
 
 def send_arp_probe(dest_ip: str, src_ip: str = "") -> tuple[str | None, float | None]:
-    """Send a native Windows ARP request via iphlpapi.SendARP (no Npcap, no Admin needed).
-
-    Returns (mac_str, rtt_ms) on success, or (None, None) if unreachable/unsupported.
-    """
-    if os.name != "nt" or not dest_ip:
+    """Send a native Windows ARP request via iphlpapi.SendARP (no Npcap, no Admin needed)."""
+    if not IS_WINDOWS or not dest_ip:
         return (None, None)
     try:
         dest_val = struct.unpack("<I", socket.inet_aton(dest_ip))[0]
@@ -256,6 +315,49 @@ def send_arp_probe(dest_ip: str, src_ip: str = "") -> tuple[str | None, float | 
     if mac_str == "00:00:00:00:00:00":
         return (None, None)
     return (mac_str, rtt)
+
+
+def ping_once_posix(ip: str, timeout_ms: int = 300) -> float | None:
+    """Run one fast ICMP ping on macOS/Linux and return RTT in ms (or None)."""
+    if IS_WINDOWS or not ip:
+        return None
+    if IS_MACOS:
+        cmd = ["ping", "-c", "1", "-W", str(max(100, timeout_ms)), ip]
+    else:
+        cmd = ["ping", "-c", "1", "-W", str(max(1, round(timeout_ms / 1000.0))), ip]
+    try:
+        res = subprocess.run(cmd, capture_output=True, text=True, timeout=max(1.0, timeout_ms / 1000.0 + 0.6))
+        if res.returncode != 0:
+            return None
+        m = _PING_RTT_RE.search(res.stdout or "")
+        return round(float(m.group(1)), 1) if m else 0.0
+    except Exception:
+        return None
+
+
+def read_posix_arp_table(interface: str = "") -> dict[str, str]:
+    """Parse `arp -an` output into {ip: 'AA:BB:CC:DD:EE:FF'}, optionally scoped to interface."""
+    out_map: dict[str, str] = {}
+    if IS_WINDOWS:
+        return out_map
+    try:
+        text = subprocess.run(["arp", "-an"], capture_output=True, text=True, timeout=3).stdout
+    except Exception:
+        return out_map
+
+    for line in text.splitlines():
+        if "incomplete" in line.lower():
+            continue
+        if interface and f" on {interface} " not in f"{line} ":
+            continue
+        ip_m = re.search(r"\((\d+\.\d+\.\d+\.\d+)\)", line)
+        mac_m = _MAC_RE.search(line)
+        if not ip_m or not mac_m:
+            continue
+        norm = _norm_mac(mac_m.group(1))
+        if norm and norm != "00:00:00:00:00:00":
+            out_map[ip_m.group(1)] = norm
+    return out_map
 
 
 def analyze_subnet_relation(
@@ -296,7 +398,6 @@ def analyze_subnet_relation(
         except ValueError:
             pass
 
-    # Suggest a safe static IP on the device's subnet (matching /16 for APIPA, /24 otherwise)
     octets = device_ip.split(".")
     if len(octets) == 4:
         last = int(octets[3])
@@ -312,7 +413,6 @@ def analyze_subnet_relation(
                 result["suggested_mask"] = "255.255.255.0"
                 result["suggested_prefixlen"] = 24
 
-    # Check if ANOTHER active adapter (especially Wi-Fi) overlaps this IP
     sel_id = selected_adapter.get("id") if selected_adapter else ""
     for ad in all_adapters:
         if ad.get("id") == sel_id or not ad.get("is_up") or not ad.get("cidr"):

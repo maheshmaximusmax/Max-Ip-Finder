@@ -65,34 +65,52 @@ def _configure_windows_identity() -> None:
 def _acquire_single_instance() -> bool:
     """Return True if this is the first running instance; else focus existing window."""
     global _single_instance_mutex
-    if os.name != "nt":
-        return True
-    try:
-        kernel32 = ctypes.windll.kernel32
-        handle = kernel32.CreateMutexW(None, False, "Local\\MaxIpFinder_SingleInstance_v1")
-        if not handle:
+    if os.name == "nt":
+        try:
+            kernel32 = ctypes.windll.kernel32
+            handle = kernel32.CreateMutexW(None, False, "Local\\MaxIpFinder_SingleInstance_v1")
+            if not handle:
+                return True
+            if kernel32.GetLastError() == 183:  # ERROR_ALREADY_EXISTS
+                kernel32.CloseHandle(handle)
+                hwnd = ctypes.windll.user32.FindWindowW(None, WINDOW_TITLE)
+                if hwnd:
+                    ctypes.windll.user32.ShowWindow(hwnd, 9)  # SW_RESTORE
+                    ctypes.windll.user32.SetForegroundWindow(hwnd)
+                return False
+            _single_instance_mutex = handle
             return True
-        if kernel32.GetLastError() == 183:  # ERROR_ALREADY_EXISTS
-            kernel32.CloseHandle(handle)
-            hwnd = ctypes.windll.user32.FindWindowW(None, WINDOW_TITLE)
-            if hwnd:
-                ctypes.windll.user32.ShowWindow(hwnd, 9)  # SW_RESTORE
-                ctypes.windll.user32.SetForegroundWindow(hwnd)
-            return False
-        _single_instance_mutex = handle
+        except Exception:
+            return True
+    try:
+        import fcntl
+
+        lock_path = get_user_data_dir() / ".instance.lock"
+        fh = open(lock_path, "w", encoding="utf-8")
+        fcntl.flock(fh.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        fh.write(str(os.getpid()))
+        fh.flush()
+        _single_instance_mutex = fh
         return True
-    except Exception:
-        return True
+    except (OSError, ImportError):
+        return False
 
 
 def _release_single_instance() -> None:
     global _single_instance_mutex
-    if _single_instance_mutex and os.name == "nt":
+    if not _single_instance_mutex:
+        return
+    if os.name == "nt":
         try:
             ctypes.windll.kernel32.CloseHandle(_single_instance_mutex)
         except Exception:
             pass
-        _single_instance_mutex = None
+    else:
+        try:
+            _single_instance_mutex.close()
+        except Exception:
+            pass
+    _single_instance_mutex = None
 
 
 def _json_bytes(obj: Any) -> bytes:
@@ -160,8 +178,42 @@ def _export_json(devices: list[dict[str, Any]]) -> bytes:
 
 
 def _relaunch_as_admin() -> dict[str, Any]:
+    if sys.platform == "darwin":
+        try:
+            import shlex
+            import subprocess
+
+            if getattr(sys, "frozen", False):
+                cmd_str = f"{shlex.quote(sys.executable)} --allow-relaunch"
+            else:
+                cmd_str = f"{shlex.quote(sys.executable)} {shlex.quote(str(Path(__file__).resolve()))} --allow-relaunch"
+            # Release lock file first so the elevated process can start cleanly
+            _release_single_instance()
+            apple_cmd = f'do shell script "{cmd_str.replace(chr(34), chr(92) + chr(34))} >/dev/null 2>&1 &" with administrator privileges'
+            rc = subprocess.run(["osascript", "-e", apple_cmd], capture_output=True, text=True, timeout=60)
+            if rc.returncode != 0:
+                _acquire_single_instance()
+                return {"ok": False, "error": "Administrator prompt was cancelled."}
+
+            def _close_mac() -> None:
+                import time
+                time.sleep(0.25)
+                controller.stop_scan()
+                if _active_window is not None:
+                    try:
+                        _active_window.destroy()
+                    except Exception:
+                        os._exit(0)
+                else:
+                    os._exit(0)
+
+            threading.Thread(target=_close_mac, daemon=True).start()
+            return {"ok": True}
+        except Exception as exc:
+            return {"ok": False, "error": str(exc)}
+
     if os.name != "nt":
-        return {"ok": False, "error": "Administrator relaunch is only supported on Windows."}
+        return {"ok": False, "error": "Run with sudo for Layer 2 scanning on Linux."}
     try:
         if getattr(sys, "frozen", False):
             exe = sys.executable
@@ -200,6 +252,9 @@ def _open_data_folder() -> dict[str, Any]:
     try:
         if os.name == "nt":
             os.startfile(str(folder))  # type: ignore[attr-defined]
+        elif sys.platform == "darwin":
+            import subprocess
+            subprocess.Popen(["open", str(folder)])
         else:
             webbrowser.open(folder.as_uri())
         return {"ok": True, "path": str(folder)}
@@ -292,6 +347,9 @@ class AppHandler(BaseHTTPRequestHandler):
                 _json_bytes({
                     "name": APP_NAME,
                     "version": APP_VERSION,
+                    "platform": sys.platform,
+                    "is_macos": sys.platform == "darwin",
+                    "is_windows": os.name == "nt",
                     "is_admin": is_admin(),
                     "is_desktop": _desktop_mode,
                     "is_frozen": bool(getattr(sys, "frozen", False)),
@@ -539,9 +597,13 @@ def run_self_test(port: int, out_path_str: str) -> int:
             import hashlib
             import uuid
             import webview  # type: ignore
-            import webview.platforms.edgechromium  # noqa: F401
-            import webview.platforms.winforms  # noqa: F401
-            import clr  # noqa: F401
+
+            if os.name == "nt":
+                import webview.platforms.edgechromium  # noqa: F401
+                import webview.platforms.winforms  # noqa: F401
+                import clr  # noqa: F401
+            elif sys.platform == "darwin":
+                import webview.platforms.cocoa  # noqa: F401
 
             _ = hashlib.sha256(b"max-ip-finder").hexdigest()
             _ = str(uuid.uuid4())
@@ -650,7 +712,7 @@ def main() -> int:
                 text_select=True,
                 background_color="#0f1419",
             )
-            if icon_path.is_file():
+            if os.name == "nt" and icon_path.is_file():
                 try:
                     webview.start(icon=str(icon_path))
                 except TypeError:

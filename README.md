@@ -6,26 +6,26 @@
 
 ### Plug in the cable. Hit **Quick Find**. Get every IP & MAC in seconds.
 
-**A fast, lightweight, 100% offline Windows IP Finder & MAC scanner** built for Ethernet, LAN, PLC, VFD/Drive, HMI, Robot, Vision & DCS troubleshooting — **no Python or extra runtime required.**
+**A fast, lightweight, 100% offline Windows & macOS IP Finder & MAC scanner** built for Ethernet, LAN, PLC, VFD/Drive, HMI, Robot, Vision & DCS troubleshooting — **no Python or extra runtime required.**
 
 <p>
   <a href="https://github.com/maheshmaximusmax/Max-Ip-Finder/actions/workflows/ci.yml"><img src="https://github.com/maheshmaximusmax/Max-Ip-Finder/actions/workflows/ci.yml/badge.svg" alt="CI Status" /></a>
   <a href="https://github.com/maheshmaximusmax/Max-Ip-Finder/releases/latest"><img src="https://img.shields.io/github/v/release/maheshmaximusmax/Max-Ip-Finder?label=Release&color=0d8a87" alt="Latest Release" /></a>
   <a href="https://github.com/maheshmaximusmax/Max-Ip-Finder/releases"><img src="https://img.shields.io/github/downloads/maheshmaximusmax/Max-Ip-Finder/total?label=Downloads&color=0284c7" alt="Downloads" /></a>
-  <img src="https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011-0f172a?logo=windows&logoColor=white" alt="Windows 10/11" />
+  <img src="https://img.shields.io/badge/Platform-Windows%2010%2F11%20%7C%20macOS-0f172a" alt="Windows and macOS" />
   <img src="https://img.shields.io/badge/Python-Not%20Required-16a34a" alt="No Python Required" />
-  <img src="https://img.shields.io/badge/Size-8.5%20MB-6366f1" alt="Size 8.5 MB" />
+  <img src="https://img.shields.io/badge/Size-~8.5%20MB-6366f1" alt="Size ~8.5 MB" />
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-f59e0b" alt="MIT License" /></a>
 </p>
 
 <p>
-  <a href="https://github.com/maheshmaximusmax/Max-Ip-Finder/releases/tag/v1.0.0"><strong>⬇ Download Installer (8.6 MB)</strong></a>
+  <a href="https://github.com/maheshmaximusmax/Max-Ip-Finder/releases/tag/v1.0.0"><strong>⬇ Windows Installer</strong></a>
   &nbsp;&nbsp;•&nbsp;&nbsp;
-  <a href="https://github.com/maheshmaximusmax/Max-Ip-Finder/releases/tag/v1.0.0"><strong>⚡ Download Portable EXE (8.5 MB)</strong></a>
+  <a href="https://github.com/maheshmaximusmax/Max-Ip-Finder/releases/tag/v1.0.0"><strong>⚡ Windows Portable</strong></a>
   &nbsp;&nbsp;•&nbsp;&nbsp;
-  <a href="#-live-demo"><strong>🎬 Watch Demo</strong></a>
+  <a href="https://github.com/maheshmaximusmax/Max-Ip-Finder/releases/tag/v1.0.0"><strong>🍎 macOS DMG</strong></a>
   &nbsp;&nbsp;•&nbsp;&nbsp;
-  <a href="#-faq"><strong>❓ FAQ</strong></a>
+  <a href="#-live-demo"><strong>🎬 Demo</strong></a>
 </p>
 
 <br />
@@ -69,17 +69,21 @@ Most IP scanners either need Python/Java, drown you in cluttered tabs, break on 
 
 Get the latest release from [**Releases → v1.0.0**](https://github.com/maheshmaximusmax/Max-Ip-Finder/releases/tag/v1.0.0):
 
-| Edition | File | Size | Best For |
-| --- | --- | --- | --- |
-| **Windows Installer** | `Max Ip Finder Setup.exe` | **8.64 MB** | Normal desktop software — Start Menu & Desktop shortcuts, Windows Installed Apps uninstaller, choose **Just me** (no Admin UAC) or **All users**. |
-| **Portable Single EXE** | `Max Ip Finder Portable.exe` | **8.51 MB** | Field laptops & USB toolkits — copy and double-click, zero install needed. |
+| Edition | File | Best For |
+| --- | --- | --- |
+| **Windows Installer** | `Max Ip Finder Setup.exe` | Normal Windows 10/11 installation (Start Menu & Desktop shortcuts, Installed Apps uninstaller, **Just me** with no Admin UAC or **All users**). |
+| **Windows Portable** | `Max Ip Finder Portable.exe` | Field laptops & USB toolkits — copy and double-click, zero install needed. |
+| **macOS Apple Silicon** | `Max-Ip-Finder-macOS-arm64.dmg` | M1 / M2 / M3 / M4 Macs — drag **Max Ip Finder.app** into **Applications**. |
+| **macOS Intel** | `Max-Ip-Finder-macOS-x86_64.dmg` | Older Intel Macs — drag **Max Ip Finder.app** into **Applications**. |
 
 ### Quick Start (3 Steps)
 1. **Launch** Max Ip Finder and pick your Ethernet (or Wi-Fi) interface.
 2. **Click `Quick Find`** — all active IPs & MACs appear in one clean, live table.
-3. **Click any row** to inspect open ports, ping/RTT, copy IP/MAC, add a field note, or copy ready-made PC IP setup commands.
+3. **Click any row** to inspect open ports, ping/RTT, copy IP/MAC, add a field note, or copy ready-made PC/Mac IP setup commands.
 
-> **SmartScreen note:** Because these are unsigned local open-source builds, Windows may show *"Windows protected your PC"* once on first launch — click **More info → Run anyway**.
+> **First-launch notes (unsigned builds):**
+> - **Windows:** SmartScreen may show *"Windows protected your PC"* once — click **More info → Run anyway**.
+> - **macOS:** Drag into **Applications**, then **Right-click → Open** once (or run `xattr -cr "/Applications/Max Ip Finder.app"`). Allow **Local Network** access when macOS prompts so LAN scans work.
 
 ---
 
@@ -112,7 +116,9 @@ Includes **75 verified vendor MAC OUI prefixes** and a searchable **20-brand fac
 | PROFINET DCP (devices with no IP assigned) | — | ✅ |
 | Full passive plug-in / boot Watch mode | Limited | ✅ |
 
-> **Why isn't Npcap bundled?** Npcap's free license prohibits redistribution inside third-party installers. Same-subnet scanning works out of the box with zero extra installs. For cross-subnet scanning or PROFINET DCP, install Npcap from [npcap.com](https://npcap.com/) with *"Install Npcap in WinPcap API-compatible Mode"* enabled. If your Npcap install restricts access to Admins, click the in-app **Restart as Administrator** button.
+> **Layer 2 note:**
+> - **Windows:** Npcap is **not** bundled because its free license prohibits redistribution. Same-subnet scanning works out of the box with zero extra installs. For cross-subnet scanning or PROFINET DCP, install Npcap from [npcap.com](https://npcap.com/) with *"Install Npcap in WinPcap API-compatible Mode"* enabled. If your Npcap install restricts access to Admins, click the in-app **Restart as Administrator** button.
+> - **macOS:** Built-in **`libpcap`** is already included with macOS (no Npcap needed). Same-subnet discovery works immediately; for cross-subnet Layer 2 scanning or PROFINET DCP, click **Restart as Administrator** (uses the native macOS password / Touch ID prompt) or install Wireshark's `ChmodBPF` helper.
 
 ---
 
@@ -175,13 +181,23 @@ Remove **Max Ip Finder** from Windows **Settings → Apps → Installed apps** (
 
 ## 🔧 Build from Source
 
+### Windows
 Requires Windows 10/11, Python 3.11+, and built-in .NET Framework 4.x (`csc.exe`, already on Windows):
-
 ```powershell
 git clone https://github.com/maheshmaximusmax/Max-Ip-Finder.git
 cd Max-Ip-Finder
 python -m pip install -r requirements.txt
 .\build_all.ps1
+```
+
+### macOS
+Requires macOS 11+ and Python 3.11+ (uses built-in `sips`, `iconutil`, `codesign`, and `hdiutil`):
+```bash
+git clone https://github.com/maheshmaximusmax/Max-Ip-Finder.git
+cd Max-Ip-Finder
+python3 -m pip install -r requirements.txt
+chmod +x build_mac.sh
+./build_mac.sh
 ```
 
 Run checks:

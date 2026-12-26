@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Existing release tag to attach built EXEs to'
+        description: 'Release tag to attach built binaries to'
         required: true
         default: 'v1.0.0'
 
@@ -15,13 +15,11 @@ permissions:
   contents: write
 
 jobs:
-  build-and-upload:
+  build-windows:
     runs-on: windows-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-        with:
-          ref: ${{ inputs.tag || github.ref_name }}
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -49,7 +47,7 @@ jobs:
           Get-Content st_portable.json
           if ($p2.ExitCode -ne 0) { throw "portable self-test failed with code $($p2.ExitCode)" }
 
-      - name: Upload EXEs to GitHub Release
+      - name: Upload Windows EXEs to GitHub Release
         shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -64,5 +62,50 @@ jobs:
             "release/Max Ip Finder Setup.exe" `
             "release/Max Ip Finder Portable.exe" `
             --clobber
-          if ($LASTEXITCODE -ne 0) { throw "Failed to upload release assets" }
-          gh release view "$env:TARGET_TAG" --json assets --jq '.assets[].name'
+          if ($LASTEXITCODE -ne 0) { throw "Failed to upload Windows release assets" }
+
+  build-macos:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            arch: arm64
+          - os: macos-15-intel
+            arch: x86_64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Install build dependencies
+        run: python3 -m pip install --upgrade pip -r requirements.txt
+
+      - name: Run unit tests
+        run: python3 -m unittest discover -s tests -v
+
+      - name: Build macOS .app and .dmg
+        run: |
+          chmod +x build_mac.sh
+          ./build_mac.sh
+
+      - name: Upload macOS DMG to GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TARGET_TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          for attempt in 1 2 3; do
+            if gh release view "$TARGET_TAG" >/dev/null 2>&1; then
+              break
+            fi
+            if gh release create "$TARGET_TAG" --title "Max Ip Finder $TARGET_TAG" --generate-notes --latest >/dev/null 2>&1; then
+              break
+            fi
+            sleep 5
+          done
+          gh release upload "$TARGET_TAG" "release/Max-Ip-Finder-macOS-${{ matrix.arch }}.dmg" --clobber

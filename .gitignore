@@ -4,7 +4,9 @@ dist/
 release/
 *.pkg
 *.exe
+*.dmg
 *.zip
+assets/max_ip_finder.icns
 
 # Python cache & virtual environments
 __pycache__/

@@ -94,20 +94,33 @@
 
   function renderDriverUI() {
     const np = appState.npcap;
+    const isMac = Boolean(appState.appInfo.is_macos);
     const btn = $("btnDriverStatus");
     const txt = $("driverStatusText");
     txt.textContent = np.mode_label || "Standard Mode";
     btn.className = "mode-btn " + (np.ready ? "ok" : "warn");
 
-    $("sbEngine").textContent = np.ready ? "Engine: Npcap Layer 2" : (np.restricted ? "Engine: Admin Required (L2)" : "Engine: Standard Windows");
+    $("sbEngine").textContent = np.ready
+      ? (isMac ? "Engine: libpcap Layer 2" : "Engine: Npcap Layer 2")
+      : (np.restricted ? "Engine: Admin Required (L2)" : (isMac ? "Engine: Standard macOS" : "Engine: Standard Windows"));
     $("sbPriv").textContent = appState.appInfo.is_admin ? "Administrator" : "Standard User";
     $("sbVersion").textContent = `${appState.appInfo.name || "Max Ip Finder"} v${appState.appInfo.version || "1.0.0"}`;
     if (appState.ouiCount) $("sbOui").textContent = `OUI DB: ${appState.ouiCount} prefixes`;
 
     const summary = $("driverSummaryBox");
     summary.className = "driver-summary " + (np.ready ? "ok" : "warn");
-    summary.innerHTML = `<strong>${esc(np.mode_label)}</strong><br/>${esc(np.detail || "")}<br/><span class="muted">Privilege: ${appState.appInfo.is_admin ? "Administrator" : "Standard User"} · Npcap installed: ${np.installed ? "Yes" : "No"} · Capture adapters: ${np.physical_count ?? 0}</span>`;
+    summary.innerHTML = isMac
+      ? `<strong>${esc(np.mode_label)}</strong><br/>${esc(np.detail || "")}<br/><span class="muted">Privilege: ${appState.appInfo.is_admin ? "Administrator (root)" : "Standard User"} · Backend: macOS built-in libpcap · Capture interfaces: ${np.physical_count ?? 0}</span>`
+      : `<strong>${esc(np.mode_label)}</strong><br/>${esc(np.detail || "")}<br/><span class="muted">Privilege: ${appState.appInfo.is_admin ? "Administrator" : "Standard User"} · Npcap installed: ${np.installed ? "Yes" : "No"} · Capture adapters: ${np.physical_count ?? 0}</span>`;
 
+    $("driverColHeader").innerHTML = isMac
+      ? `Layer 2 Mode<br/><small>(Admin / ChmodBPF)</small>`
+      : `Layer 2 Mode<br/><small>(With Npcap)</small>`;
+    $("driverNoteText").innerHTML = isMac
+      ? `macOS already includes <strong>libpcap</strong> — no Npcap install is needed. For cross-subnet scanning or PROFINET DCP, either click <strong>Restart as Administrator</strong> (uses macOS password/Touch ID prompt) or install Wireshark's <code>ChmodBPF</code> helper.`
+      : `Npcap is third-party software whose free license does not allow bundling inside other installers. If you need cross-subnet scanning on a laptop, install Npcap from <strong>npcap.com</strong> with <em>"Install Npcap in WinPcap API-compatible Mode"</em> enabled.`;
+
+    $("btnOpenNpcapSite").classList.toggle("hidden", isMac);
     $("btnRelaunchAdmin").classList.toggle("hidden", !np.restricted || appState.appInfo.is_admin);
   }
 
@@ -138,7 +151,10 @@
 
     if (appState.npcap.restricted) {
       bar.className = "notice-bar";
-      content.innerHTML = `<strong>Cross-subnet Layer 2 needs Administrator rights.</strong> Npcap is installed with Admin-only access. Same-subnet discovery works right now.`;
+      const isMac = Boolean(appState.appInfo.is_macos);
+      content.innerHTML = isMac
+        ? `<strong>Cross-subnet Layer 2 needs Administrator rights.</strong> macOS built-in libpcap requires root (or ChmodBPF). Same-subnet discovery works right now.`
+        : `<strong>Cross-subnet Layer 2 needs Administrator rights.</strong> Npcap is installed with Admin-only access. Same-subnet discovery works right now.`;
       actions.innerHTML = `<button class="btn btn-accent btn-sm" type="button" id="btnNoticeAdmin">Restart as Admin</button><button class="btn btn-quiet btn-sm" type="button" id="btnNoticeInfo">Info</button>`;
       $("btnNoticeAdmin").addEventListener("click", relaunchAdmin);
       $("btnNoticeInfo").addEventListener("click", openDriverModal);
@@ -392,12 +408,37 @@
 
   function buildAdapterCommands(dev) {
     const ad = getSelectedAdapter();
-    const adName = ad ? ad.name : "Ethernet";
+    const isMac = Boolean(appState.appInfo.is_macos);
+    const adName = ad ? ad.name : (isMac ? "en0" : "Ethernet");
+    const serviceName = ad ? (ad.service_name || ad.description || ad.name) : "Ethernet";
     const sub = dev.subnet || {};
     const suggestIp = sub.suggested_pc_ip || "192.168.1.100";
     const suggestMask = sub.suggested_mask || "255.255.255.0";
     const prefixLen = sub.suggested_prefixlen || (suggestMask === "255.255.0.0" ? 16 : 24);
 
+    $("cmdModeTabs").classList.toggle("hidden", isMac);
+    if (isMac) {
+      $("setCmdLabel").textContent = "Assign Static IP (macOS Terminal)";
+      $("dhcpCmdLabel").textContent = "Restore DHCP (macOS Terminal)";
+      if (!dev.ip) {
+        return {
+          hint: "This device has no IPv4 address assigned yet. Use vendor commissioning software to assign one.",
+          setCmd: "# Waiting for device IP assignment",
+          dhcpCmd: `sudo networksetup -setdhcp "${serviceName}"`,
+        };
+      }
+      const hint = sub.same_subnet && sub.status !== "conflict"
+        ? `Your interface <strong>${esc(serviceName)}</strong> (<code>${esc(adName)}</code>) is already on the same subnet as <code>${esc(dev.ip)}</code>.`
+        : `Assign static IP <code>${esc(suggestIp)}</code> mask <code>${esc(suggestMask)}</code> on <strong>${esc(serviceName)}</strong>:`;
+      return {
+        hint,
+        setCmd: `sudo networksetup -setmanual "${serviceName}" ${suggestIp} ${suggestMask}`,
+        dhcpCmd: `sudo networksetup -setdhcp "${serviceName}"`,
+      };
+    }
+
+    $("setCmdLabel").textContent = "Assign Static IP (run as Admin)";
+    $("dhcpCmdLabel").textContent = "Restore DHCP (run as Admin)";
     if (!dev.ip) {
       return {
         hint: "This device has no IPv4 address assigned yet. Use vendor commissioning software (e.g. Proneta / TIA Portal for PROFINET DCP) to assign one.",

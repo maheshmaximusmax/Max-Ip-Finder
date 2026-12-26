@@ -16,7 +16,14 @@ from pathlib import Path
 from typing import Any
 
 from . import get_user_data_dir
-from .net_adapters import analyze_subnet_relation, list_adapters, send_arp_probe
+from .net_adapters import (
+    IS_WINDOWS,
+    analyze_subnet_relation,
+    list_adapters,
+    ping_once_posix,
+    read_posix_arp_table,
+    send_arp_probe,
+)
 from .npcap_layer import PcapSession, list_npcap_devices, npcap_status
 from .oui_db import (
     COMMON_192_168_SUBNETS,
@@ -468,7 +475,8 @@ class ScanController:
         custom_ips: list[str],
     ) -> None:
         try:
-            if adapter.get("has_npcap") and adapter.get("mac"):
+            np_st = npcap_status(list_npcap_devices())
+            if adapter.get("has_npcap") and adapter.get("mac") and np_st.get("ready"):
                 self._run_npcap_scan(adapter, all_adapters, mode, custom_ips)
             else:
                 self._run_fallback_scan(adapter, all_adapters, mode, custom_ips)
@@ -751,14 +759,18 @@ class ScanController:
         if mode == "full192":
             with self._lock:
                 self._notice = (
-                    "Full 192.168.x.x sweep requires Npcap (Layer 2). "
+                    "Full 192.168.x.x sweep requires Layer 2 access (Npcap on Windows, Admin/ChmodBPF on macOS). "
                     "Scanning your adapter's current subnet instead."
                 )
         elif mode == "quick":
             with self._lock:
                 self._notice = (
-                    "Standard mode (no Npcap): scanning your adapter's subnet via UDP broadcasts & ARP. "
-                    "Install Npcap (or run as Admin if restricted) for cross-subnet scanning."
+                    "Standard mode: scanning your adapter's subnet via UDP broadcasts & ARP. "
+                    + (
+                        "Install Npcap (or restart as Admin if restricted) for cross-subnet scanning."
+                        if IS_WINDOWS
+                        else "Restart as Administrator (or install ChmodBPF) for cross-subnet scanning via libpcap."
+                    )
                 )
 
         if mode == "watch":
@@ -812,8 +824,11 @@ class ScanController:
                 return (ip, None, None)
             with self._lock:
                 self._packets_sent += 1
-            mac, rtt = send_arp_probe(ip, adapter_ip)
-            return (ip, mac, rtt)
+            if IS_WINDOWS:
+                mac, rtt = send_arp_probe(ip, adapter_ip)
+                return (ip, mac, rtt)
+            rtt = ping_once_posix(ip, timeout_ms=280)
+            return (ip, None, rtt)
 
         done = 0
         with ThreadPoolExecutor(max_workers=64) as ex:
@@ -823,14 +838,27 @@ class ScanController:
                     break
                 ip, mac, rtt = fut.result()
                 done += 1
-                if mac:
+                if mac or (not IS_WINDOWS and rtt is not None):
                     with self._lock:
                         self._packets_recv += 1
-                    self._upsert_device(mac, ip, "ARP Reply", {"ping_ms": rtt}, adapter, all_adapters)
+                    self._upsert_device(
+                        mac or "",
+                        ip,
+                        "ARP Reply" if mac else "ICMP Ping",
+                        {"ping_ms": rtt},
+                        adapter,
+                        all_adapters,
+                    )
                 if done % 8 == 0 or done == total:
                     with self._lock:
-                        self._phase = f"Scanning local subnet via ARP ({done}/{total})"
-                        self._progress = 20.0 + (78.0 * (done / total))
+                        self._phase = f"Scanning local subnet ({done}/{total})"
+                        self._progress = 20.0 + (76.0 * (done / total))
+
+        # On macOS/Linux fallback, merge hardware MAC addresses from interface-scoped `arp -an`
+        if not IS_WINDOWS and not self._stop_event.is_set():
+            arp_map = read_posix_arp_table(adapter.get("name", ""))
+            for ip, mac in arp_map.items():
+                self._upsert_device(mac, ip, "ARP Cache", None, adapter, all_adapters)
 
     def verify_device(self, key: str, adapter_id: str = "") -> dict[str, Any]:
         """Non-intrusive Layer 2 ICMP + TCP SYN+RST port check + unicast ENIP/SLMP/ADS probe."""
@@ -854,7 +882,8 @@ class ScanController:
                 ping_ms: float | None = None
                 extra_meta: dict[str, Any] = {}
 
-                if chosen.get("has_npcap") and chosen.get("mac") and mac_str:
+                np_st = npcap_status(list_npcap_devices())
+                if chosen.get("has_npcap") and chosen.get("mac") and mac_str and np_st.get("ready"):
                     our_mac = mac_to_bytes(chosen["mac"])
                     dst_mac = mac_to_bytes(mac_str)
                     with self._lock:
@@ -919,8 +948,12 @@ class ScanController:
                             elif parsed.get("kind") == "icmp" and parsed.get("ip") == ip and parsed.get("icmp_type") == 0 and ping_ms is None:
                                 ping_ms = round((time.monotonic() - t0) * 1000.0, 1)
                 else:
-                    # Driver-free fallback: SendARP RTT + TCP connect with immediate RST close
-                    arp_mac, rtt = send_arp_probe(ip, chosen.get("ip", ""))
+                    # Driver-free fallback: SendARP (Windows) / ICMP+arp (macOS/Linux) + TCP connect with immediate RST
+                    if IS_WINDOWS:
+                        arp_mac, rtt = send_arp_probe(ip, chosen.get("ip", ""))
+                    else:
+                        rtt = ping_once_posix(ip, timeout_ms=450)
+                        arp_mac = read_posix_arp_table(chosen.get("name", "")).get(ip)
                     if rtt is not None:
                         ping_ms = rtt
                     if arp_mac and not mac_str:

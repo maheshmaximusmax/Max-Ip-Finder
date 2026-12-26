@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from engine import APP_NAME, APP_VERSION  # noqa: E402
-from engine.net_adapters import analyze_subnet_relation, list_adapters  # noqa: E402
+from engine.net_adapters import _norm_mac, analyze_subnet_relation, list_adapters, read_posix_arp_table  # noqa: E402
 from engine.npcap_layer import list_npcap_devices, npcap_status  # noqa: E402
 from engine.oui_db import infer_category, lookup_mac_vendor, port_label  # noqa: E402
 from engine.protocols import (  # noqa: E402
@@ -213,6 +213,20 @@ class TestScannerAndSubnets(unittest.TestCase):
         self.assertEqual(devs[0]["key"], "94:A4:B5:99:88:77")
         self.assertEqual(devs[0]["mac"], "94:A4:B5:99:88:77")
         self.assertEqual(devs[0]["ping_ms"], 1.8)
+
+    def test_macos_mac_normalization_and_arp_parsing(self) -> None:
+        self.assertEqual(_norm_mac("8:0:6:11:22:3"), "08:00:06:11:22:03")
+        self.assertEqual(_norm_mac("94-a4-b5-aa-bb-cc"), "94:A4:B5:AA:BB:CC")
+        sample = (
+            "? (192.168.1.10) at 8:0:6:11:22:3 on en5 ifscope [ethernet]\n"
+            "? (192.168.1.20) at (incomplete) on en5 ifscope [ethernet]\n"
+            "? (192.168.31.1) at 04:68:74:8c:c3:01 on en0 ifscope [ethernet]\n"
+        )
+        fake_res = mock.Mock(stdout=sample)
+        with mock.patch("engine.net_adapters.IS_WINDOWS", False), \
+             mock.patch("engine.net_adapters.subprocess.run", return_value=fake_res):
+            parsed = read_posix_arp_table("en5")
+        self.assertEqual(parsed, {"192.168.1.10": "08:00:06:11:22:03"})
 
     def test_devices_sorted_by_ip_without_segregation(self) -> None:
         ctrl = ScanController(notes_enabled=False)
