@@ -1,0 +1,30 @@
+# Build & release outputs (binaries are attached to GitHub Releases)
+build/
+dist/
+release/
+*.pkg
+*.exe
+*.zip
+
+# Python cache & virtual environments
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+
+# Local runtime / user files
+logs/
+*.log
+*.tmp
+notes.json
+custom_oui.json
+selftest*.json
+
+# OS / editor clutter
+.DS_Store
+Thumbs.db
+Desktop.ini
+.vscode/
+.idea/

@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Max Ip Finder</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="shell">
+    <!-- Top Application Bar -->
+    <header class="titlebar">
+      <div class="brand">
+        <img src="logo.png" alt="Max Ip Finder logo" class="brand-img" width="28" height="28" />
+        <div class="brand-text">
+          <h1>Max Ip Finder</h1>
+          <span class="brand-sub">Industrial PLC, Drive, HMI &amp; DCS Discovery</span>
+        </div>
+      </div>
+
+      <div class="titlebar-right">
+        <button id="btnDriverStatus" class="mode-btn neutral" type="button" title="View driver status and cross-subnet options">
+          <span class="mode-dot"></span>
+          <span id="driverStatusText">Checking driver…</span>
+        </button>
+
+        <div class="vdiv"></div>
+
+        <button id="btnReference" class="btn btn-quiet" type="button" title="Factory default IPs and ports (F1)">
+          <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 2.5h7a1.5 1.5 0 0 1 1.5 1.5v9.5H4.5A1.5 1.5 0 0 1 3 12V2.5z"/><path d="M11.5 4.5H13v8a1.5 1.5 0 0 1-1.5 1.5H4.5"/><path d="M5.5 6h4M5.5 8.5h4"/></svg>
+          Default IPs
+        </button>
+
+        <button id="btnDataFolder" class="btn btn-quiet btn-sq" type="button" title="Open saved notes &amp; custom OUI folder">
+          <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4.5A1.5 1.5 0 0 1 3.5 3h3l1.5 1.5h4.5A1.5 1.5 0 0 1 14 6v6a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 12V4.5z"/></svg>
+        </button>
+
+        <button id="btnTheme" class="btn btn-quiet btn-sq" type="button" title="Switch light / dark theme">
+          <svg id="iconSun" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="8" cy="8" r="3"/><path d="M8 1.5v1.6M8 12.9v1.6M1.5 8h1.6M12.9 8h1.6M3.4 3.4l1.1 1.1M11.5 11.5l1.1 1.1M12.6 3.4l-1.1 1.1M4.5 11.5l-1.1 1.1"/></svg>
+          <svg id="iconMoon" class="hidden" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 9.8A5.6 5.6 0 0 1 6.2 2.5a5.6 5.6 0 1 0 7.3 7.3z"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Driver / Conflict Notice Strip -->
+    <div id="noticeBar" class="notice-bar hidden" role="status">
+      <div class="notice-content" id="noticeContent"></div>
+      <div class="notice-actions" id="noticeActions"></div>
+    </div>
+
+    <!-- Command Ribbon -->
+    <section class="ribbon" aria-label="Scanner controls">
+      <div class="ribbon-adapter">
+        <label for="adapterSelect" class="micro-label">Interface</label>
+        <div class="adapter-control">
+          <select id="adapterSelect" aria-label="Network interface"></select>
+          <button id="btnRefreshAdapters" class="btn btn-surface btn-sq" type="button" title="Refresh network interfaces">
+            <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M13 8a5 5 0 1 1-1.35-3.42"/><path d="M13 2.5v2.7h-2.7"/></svg>
+          </button>
+        </div>
+        <div id="adapterSpecs" class="adapter-specs"></div>
+      </div>
+
+      <div class="ribbon-actions">
+        <button id="btnQuick" class="scan-btn primary" type="button">
+          <svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><polygon points="8.8 1.5 2.8 9 7.8 9 7.2 14.5 13.2 7 8.2 7 8.8 1.5"/></svg>
+          <span class="scan-btn-text">
+            <strong>Quick Find</strong>
+            <small>Common subnets</small>
+          </span>
+        </button>
+
+        <button id="btnFull192" class="scan-btn" type="button">
+          <svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="8" cy="8" r="5.8"/><path d="M2.2 8h11.6M8 2.2a9 9 0 0 1 0 11.6M8 2.2a9 9 0 0 0 0 11.6"/></svg>
+          <span class="scan-btn-text">
+            <strong>Full 192.168</strong>
+            <small>All 256 /24 blocks</small>
+          </span>
+        </button>
+
+        <button id="btnWatch" class="scan-btn" type="button">
+          <svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M1.8 8s2.4-4.2 6.2-4.2S14.2 8 14.2 8s-2.4 4.2-6.2 4.2S1.8 8 1.8 8z"/><circle cx="8" cy="8" r="1.9"/></svg>
+          <span class="scan-btn-text">
+            <strong>Watch</strong>
+            <small>Live plug-in monitor</small>
+          </span>
+        </button>
+
+        <button id="btnCustomToggle" class="scan-btn" type="button">
+          <svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M2.5 4.5h11M2.5 8h6.5M2.5 11.5h8.5"/><circle cx="11.8" cy="9.6" r="2.2"/></svg>
+          <span class="scan-btn-text">
+            <strong>Custom</strong>
+            <small>CIDR or IP range</small>
+          </span>
+        </button>
+
+        <button id="btnStop" class="btn btn-stop hidden" type="button">
+          <svg viewBox="0 0 16 16" width="12" height="12" fill="currentColor"><rect x="3" y="3" width="10" height="10" rx="1.5"/></svg>
+          Stop
+        </button>
+      </div>
+    </section>
+
+    <!-- Custom Target Row -->
+    <div id="customBar" class="custom-bar hidden">
+      <label for="customRangeInput" class="micro-label">Targets</label>
+      <input id="customRangeInput" type="text" spellcheck="false" placeholder="Examples: 10.0.0.0/24, 172.16.1.1-172.16.1.254, 192.168.50.10" />
+      <button id="btnCustomStart" class="btn btn-accent" type="button">Run Custom Scan</button>
+      <button id="btnCustomClose" class="btn btn-quiet btn-sq" type="button" title="Hide custom range bar">×</button>
+    </div>
+
+    <!-- Scan Progress Strip -->
+    <div class="progress-strip">
+      <div class="progress-left">
+        <span id="phaseDot" class="phase-dot idle"></span>
+        <span id="phaseText" class="phase-text">Ready — connect your Ethernet cable and run Quick Find.</span>
+        <span id="targetText" class="mono muted target-chip"></span>
+      </div>
+      <div class="progress-right mono">
+        <span id="elapsedText">0.0s</span>
+        <span class="sep">|</span>
+        <span id="pktText">TX 0 · RX 0</span>
+      </div>
+      <div class="progress-rail">
+        <div id="progressBar" class="progress-bar" style="width: 0%;"></div>
+      </div>
+    </div>
+
+    <!-- Search & Action Toolbar -->
+    <section class="toolbar" aria-label="Search and actions">
+      <div class="toolbar-left">
+        <div class="search-wrap">
+          <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="7" cy="7" r="4.6"/><path d="M10.5 10.5L13.8 13.8"/></svg>
+          <input id="searchInput" type="text" spellcheck="false" placeholder="Search IP, MAC, vendor, name, port, note… (Ctrl+F)" />
+          <button id="btnClearSearch" class="search-clear hidden" type="button" title="Clear search">×</button>
+        </div>
+        <span id="deviceCountBadge" class="count-pill mono">0 found</span>
+      </div>
+
+      <div class="toolbar-right">
+        <button id="btnVerifyAll" class="btn btn-surface btn-sm" type="button" title="Probe ping latency and industrial TCP ports on all discovered devices">Verify All</button>
+        <div class="vdiv"></div>
+        <button id="btnExportCsv" class="btn btn-surface btn-sm" type="button" title="Export results to CSV">CSV</button>
+        <button id="btnExportJson" class="btn btn-surface btn-sm" type="button" title="Export results to JSON">JSON</button>
+        <button id="btnClear" class="btn btn-quiet btn-sm" type="button" title="Clear current table">Clear</button>
+      </div>
+    </section>
+
+    <!-- Main Data Grid Workspace -->
+    <main class="workspace">
+      <div class="grid-scroll" id="gridScroll">
+        <table class="data-grid" id="devicesTable">
+          <thead>
+            <tr>
+              <th data-sort="ip" class="col-ip">IP Address <span class="sort-ind"></span></th>
+              <th data-sort="mac" class="col-mac">MAC Address <span class="sort-ind"></span></th>
+              <th data-sort="vendor" class="col-vendor">Vendor <span class="sort-ind"></span></th>
+              <th class="col-details">Name / Details</th>
+              <th class="col-ports">Ports / Discovery</th>
+              <th data-sort="ping" class="col-ping">Ping <span class="sort-ind"></span></th>
+              <th data-sort="status" class="col-subnet">Subnet <span class="sort-ind"></span></th>
+              <th class="col-act"></th>
+            </tr>
+          </thead>
+          <tbody id="devicesBody"></tbody>
+        </table>
+
+        <div id="emptyState" class="empty-state">
+          <div class="empty-mark" aria-hidden="true">
+            <svg viewBox="0 0 48 48" width="40" height="40" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="24" cy="24" r="17" opacity="0.35"/>
+              <circle cx="24" cy="24" r="10.5" opacity="0.6"/>
+              <path d="M24 7v4M24 37v4M7 24h4M37 24h4" opacity="0.45"/>
+              <line x1="24" y1="24" x2="34" y2="14" stroke-width="2"/>
+              <circle cx="24" cy="24" r="2.2" fill="currentColor"/>
+              <circle cx="34" cy="14" r="3" fill="var(--bg-canvas)" stroke-width="2"/>
+            </svg>
+          </div>
+          <h2 id="emptyTitle">No devices listed</h2>
+          <p id="emptyDesc">Select the Ethernet interface connected to your control panel and click <strong>Quick Find</strong>. Click any discovered row to inspect ports, vendor details, and PC IP commands.</p>
+          <div class="brand-line">Mitsubishi · Siemens · Rockwell / AB · Schneider · ABB · Omron · Beckhoff · Delta · Yaskawa · FANUC · Danfoss · SEW · Yokogawa · Honeywell · Emerson · WAGO · Phoenix · Moxa</div>
+        </div>
+      </div>
+    </main>
+
+    <!-- Bottom Desktop Status Bar -->
+    <footer class="statusbar">
+      <div class="sb-left">
+        <span id="sbEngine">Engine: checking…</span>
+        <span class="sb-sep">•</span>
+        <span id="sbPriv">Standard User</span>
+        <span class="sb-sep">•</span>
+        <span id="sbCounts">0 devices · 0 verified</span>
+      </div>
+      <div class="sb-right">
+        <span id="sbOui">OUI DB: —</span>
+        <span class="sb-sep">•</span>
+        <span id="sbVersion">Max Ip Finder v1.0.0</span>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Device Inspector Drawer -->
+  <div id="drawerBackdrop" class="backdrop hidden"></div>
+  <aside id="deviceDrawer" class="drawer hidden" aria-label="Device inspector">
+    <div class="drawer-head">
+      <div class="drawer-title">
+        <div class="drawer-ip-row">
+          <span id="drawerIp" class="mono drawer-ip">-</span>
+        </div>
+        <div id="drawerVendor" class="drawer-vendor">-</div>
+      </div>
+      <button id="btnCloseDrawer" class="btn btn-quiet btn-sq" type="button" aria-label="Close inspector">×</button>
+    </div>
+
+    <div class="drawer-actions">
+      <button id="drawerCopyIp" class="btn btn-accent btn-sm" type="button">Copy IP</button>
+      <button id="drawerCopyMac" class="btn btn-surface btn-sm" type="button">Copy MAC</button>
+      <button id="drawerVerify" class="btn btn-surface btn-sm" type="button">Verify Ports</button>
+      <button id="drawerOpenWeb" class="btn btn-quiet btn-sm hidden" type="button">Open Web UI ↗</button>
+    </div>
+
+    <div class="drawer-scroll">
+      <div id="drawerConflictBox" class="inline-alert hidden"></div>
+
+      <section class="d-section">
+        <h3>Device Specification</h3>
+        <dl class="spec-list" id="drawerMeta"></dl>
+      </section>
+
+      <section class="d-section">
+        <h3>Open Ports &amp; Services</h3>
+        <div id="drawerPorts" class="port-wrap"></div>
+      </section>
+
+      <section class="d-section">
+        <div class="d-section-head">
+          <h3>PC Adapter Configuration</h3>
+          <div class="seg-mini" id="cmdModeTabs">
+            <button type="button" class="seg-btn active" data-cmdmode="netsh">CMD (netsh)</button>
+            <button type="button" class="seg-btn" data-cmdmode="ps">PowerShell</button>
+          </div>
+        </div>
+        <p id="drawerConnectHint" class="helper-p"></p>
+        <div class="code-panel">
+          <div class="code-head">
+            <span id="setCmdLabel">Assign Static IP (run as Admin)</span>
+            <button id="btnCopySetCmd" class="text-link" type="button">Copy</button>
+          </div>
+          <code id="drawerSetCmd"></code>
+        </div>
+        <div class="code-panel">
+          <div class="code-head">
+            <span id="dhcpCmdLabel">Restore DHCP (run as Admin)</span>
+            <button id="btnCopyDhcpCmd" class="text-link" type="button">Copy</button>
+          </div>
+          <code id="drawerDhcpCmd"></code>
+        </div>
+      </section>
+
+      <section class="d-section">
+        <div class="d-section-head">
+          <h3>Field Note</h3>
+          <span id="noteSaved" class="note-status">Saved locally</span>
+        </div>
+        <textarea id="drawerNote" rows="3" placeholder="e.g. Line 2 Packaging — Mitsubishi FX5U CPU"></textarea>
+        <div class="note-row">
+          <span class="micro-muted">Persists across restarts &amp; included in CSV/JSON</span>
+          <button id="btnSaveNote" class="btn btn-surface btn-sm" type="button">Save Note</button>
+        </div>
+      </section>
+    </div>
+  </aside>
+
+  <!-- Factory Defaults Modal -->
+  <div id="refBackdrop" class="backdrop hidden"></div>
+  <div id="refModal" class="modal modal-lg hidden" role="dialog" aria-labelledby="refModalTitle">
+    <div class="modal-head">
+      <div>
+        <h2 id="refModalTitle">Factory Default IPs &amp; Protocols</h2>
+        <p class="modal-sub" id="refSubtitle">Quick commissioning reference</p>
+      </div>
+      <button id="btnCloseRef" class="btn btn-quiet btn-sq" type="button" aria-label="Close">×</button>
+    </div>
+    <div class="modal-toolbar">
+      <input id="refSearch" type="text" spellcheck="false" placeholder="Search brand, model, default IP, or protocol…" />
+    </div>
+    <div class="modal-scroll">
+      <table class="data-grid ref-table">
+        <thead>
+          <tr>
+            <th>Brand</th>
+            <th>Common Models</th>
+            <th>Typical Default IP</th>
+            <th>Mask</th>
+            <th>Primary Protocols</th>
+          </tr>
+        </thead>
+        <tbody id="refBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Driver & Cross-Subnet Info Modal -->
+  <div id="driverBackdrop" class="backdrop hidden"></div>
+  <div id="driverModal" class="modal modal-md hidden" role="dialog" aria-labelledby="driverModalTitle">
+    <div class="modal-head">
+      <div>
+        <h2 id="driverModalTitle">Discovery Engine Status</h2>
+        <p class="modal-sub">Standard Windows mode vs Layer 2 cross-subnet mode</p>
+      </div>
+      <button id="btnCloseDriver" class="btn btn-quiet btn-sq" type="button" aria-label="Close">×</button>
+    </div>
+    <div class="modal-body-pad">
+      <div id="driverSummaryBox" class="driver-summary"></div>
+
+      <table class="compare-table">
+        <thead>
+          <tr>
+            <th>Capability</th>
+            <th>Standard Mode<br/><small>(No extra install)</small></th>
+            <th>Layer 2 Mode<br/><small>(With Npcap)</small></th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>Same-subnet EtherNet/IP, SLMP, Beckhoff ADS</td><td class="ok-cell">Yes</td><td class="ok-cell">Yes</td></tr>
+          <tr><td>Same-subnet ARP sweep, MAC &amp; RTT latency</td><td class="ok-cell">Yes</td><td class="ok-cell">Yes</td></tr>
+          <tr><td>Industrial TCP port verification (29 ports)</td><td class="ok-cell">Yes</td><td class="ok-cell">Yes (SYN+RST)</td></tr>
+          <tr><td>Cross-subnet discovery (different PC IP)</td><td class="no-cell">No</td><td class="ok-cell">Yes</td></tr>
+          <tr><td>PROFINET DCP (finds PLCs with no IP)</td><td class="no-cell">No</td><td class="ok-cell">Yes</td></tr>
+          <tr><td>Passive Watch on boot / cable plug-in</td><td class="mid-cell">Limited</td><td class="ok-cell">Full L2</td></tr>
+        </tbody>
+      </table>
+
+      <p class="driver-note">
+        Npcap is third-party software whose free license does not allow bundling inside other installers.
+        If you need cross-subnet scanning on a laptop, install Npcap from <strong>npcap.com</strong> with
+        <em>"Install Npcap in WinPcap API-compatible Mode"</em> enabled.
+      </p>
+
+      <div class="driver-footer">
+        <button id="btnRelaunchAdmin" class="btn btn-accent hidden" type="button">Restart as Administrator</button>
+        <button id="btnOpenNpcapSite" class="btn btn-surface" type="button">Open npcap.com ↗</button>
+        <button id="btnDriverDone" class="btn btn-quiet" type="button">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
