@@ -12,7 +12,7 @@
   <a href="https://github.com/maheshmaximusmax/Max-Ip-Finder/actions/workflows/ci.yml"><img src="https://github.com/maheshmaximusmax/Max-Ip-Finder/actions/workflows/ci.yml/badge.svg" alt="CI Status" /></a>
   <a href="https://github.com/maheshmaximusmax/Max-Ip-Finder/releases/latest"><img src="https://img.shields.io/github/v/release/maheshmaximusmax/Max-Ip-Finder?label=Release&color=0d8a87" alt="Latest Release" /></a>
   <a href="https://github.com/maheshmaximusmax/Max-Ip-Finder/releases"><img src="https://img.shields.io/github/downloads/maheshmaximusmax/Max-Ip-Finder/total?label=Downloads&color=0284c7" alt="Downloads" /></a>
-  <img src="https://img.shields.io/badge/Platform-Windows%2010%2F11%20%7C%20macOS%2011%2B-0f172a" alt="Windows and macOS" />
+  <img src="https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Android-0f172a" alt="Windows, macOS, and Android" />
   <img src="https://img.shields.io/badge/Python-Not%20Required-16a34a" alt="No Python Required" />
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-f59e0b" alt="MIT License" /></a>
 </p>
@@ -53,6 +53,14 @@ All 4 builds are available on [**Releases → v1.0.0**](https://github.com/mahes
 | [**`Max-Ip-Finder-macOS-arm64.dmg`**](https://github.com/maheshmaximusmax/Max-Ip-Finder/releases/tag/v1.0.0) | **~10.88 MB** | **Apple Silicon Macs** — MacBook Air/Pro, iMac, Mac mini, Mac Studio with **M1, M2, M3, or M4** chips. Drag `Max Ip Finder.app` into **Applications**. |
 | [**`Max-Ip-Finder-macOS-x86_64.dmg`**](https://github.com/maheshmaximusmax/Max-Ip-Finder/releases/tag/v1.0.0) | **~11.25 MB** | **Intel Macs** — older MacBook / iMac / Mac mini models with Intel processors. Drag `Max Ip Finder.app` into **Applications**. |
 
+### Android (Android 8.0 or newer — Wi-Fi & USB-C Ethernet)
+
+| Software File | Description & Best For |
+| --- | --- |
+| [**`Max-Ip-Finder-Android.apk`**](https://github.com/maheshmaximusmax/Max-Ip-Finder/releases/tag/v1.0.0) | **Lightweight Android phone / tablet app.** Works on Wi-Fi and USB-C → RJ45 Ethernet adapters (no root needed). Same-subnet scan (ICMP + slot-safe `RST` TCP sweep), EtherNet/IP, Mitsubishi SLMP, Beckhoff ADS, 29-port check, persistent notes, Share Sheet CSV/JSON export, and Factory Default IPs. |
+
+> **Android OS note:** Unrooted phones cannot send raw Layer 2 frames, so **PROFINET DCP** (no-IP PLCs) and **cross-subnet ARP sweeps** require Windows or macOS. Android 11+ also restricts `/proc/net/arp`, so MAC addresses appear only when reported by the device protocol or older/rooted Android.
+
 > **Not sure which Mac you have?** Click the **Apple icon ()** at the top-left of your screen → **About This Mac**.
 > - Shows **Chip: Apple M1 / M2 / M3 / M4** → download `arm64.dmg`.
 > - Shows **Processor: Intel Core ...** → download `x86_64.dmg`.
@@ -85,6 +93,12 @@ All 4 builds are available on [**Releases → v1.0.0**](https://github.com/mahes
    *(Alternatively, run once in Terminal: `xattr -cr "/Applications/Max Ip Finder.app"`)*
 4. Click **Allow** when macOS asks for **Local Network** permission so Ethernet/Wi-Fi scans can reach devices on your LAN.
 5. **Cross-subnet scanning on macOS:** macOS already includes **`libpcap`** (no Npcap needed). Same-subnet discovery works right away; for cross-subnet Layer 2 scanning or PROFINET DCP, click **Restart as Administrator** inside the app (uses your Mac password / Touch ID prompt) or install Wireshark's `ChmodBPF` helper.
+
+#### On Android
+1. Download **`Max-Ip-Finder-Android.apk`** on your phone from [**Releases → v1.0.0**](https://github.com/maheshmaximusmax/Max-Ip-Finder/releases/tag/v1.0.0).
+2. Tap the APK file and allow **"Install unknown apps"** for your browser / Files app when prompted (tap **Install anyway** if Play Protect mentions an unknown developer).
+3. Connect to Wi-Fi **or** plug in a **USB-C → RJ45 Ethernet adapter**, select the interface, and tap **Quick Find**.
+4. Tap any discovered IP card to inspect 29 TCP ports, ping/RTT, copy IP/MAC, save notes, open the device's web UI, or tap **Share** to export CSV/JSON.
 
 ---
 

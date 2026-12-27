@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Max Ip Finder</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="shell">
+    <!-- Top Bar -->
+    <header class="topbar">
+      <div class="brand">
+        <img src="logo.png" alt="Max Ip Finder" class="brand-logo" width="30" height="30" />
+        <div class="brand-meta">
+          <h1>Max Ip Finder</h1>
+          <span class="brand-sub">Android LAN &amp; PLC Scanner</span>
+        </div>
+      </div>
+      <div class="topbar-btns">
+        <button id="btnInfo" class="icon-btn" type="button" aria-label="Android mode info" title="Mode info">
+          <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="10" cy="10" r="7.5"/><path d="M10 9v5M10 6.3v.2" stroke-linecap="round"/></svg>
+        </button>
+        <button id="btnRef" class="icon-btn" type="button" aria-label="Factory default IPs" title="Default IPs">
+          <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 3.5h8.5a2 2 0 0 1 2 2v11H6a2 2 0 0 1-2-2v-11z"/><path d="M14.5 6h1.5v9.5a2 2 0 0 1-2 2H6"/><path d="M7 8h4.5M7 11h4.5"/></svg>
+        </button>
+        <button id="btnTheme" class="icon-btn" type="button" aria-label="Toggle theme" title="Theme">
+          <svg id="iconSun" viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="10" cy="10" r="3.5"/><path d="M10 2.5v1.8M10 15.7v1.8M2.5 10h1.8M15.7 10h1.8M4.7 4.7l1.3 1.3M14 14l1.3 1.3M15.3 4.7L14 6M6 14l-1.3 1.3"/></svg>
+          <svg id="iconMoon" class="hidden" viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M16.5 12.2A7 7 0 0 1 7.8 3.5a7 7 0 1 0 8.7 8.7z"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Controls -->
+    <section class="panel">
+      <div class="if-row">
+        <select id="adapterSelect" aria-label="Network interface"></select>
+        <button id="btnRefresh" class="sq-btn" type="button" aria-label="Refresh interfaces">↻</button>
+      </div>
+      <div id="adapterMeta" class="if-meta mono"></div>
+
+      <div class="action-row">
+        <button id="btnQuick" class="act-btn primary" type="button">Quick Find</button>
+        <button id="btnWatch" class="act-btn" type="button">Watch</button>
+        <button id="btnCustomToggle" class="act-btn" type="button">Custom</button>
+        <button id="btnStop" class="act-btn stop hidden" type="button">Stop</button>
+      </div>
+
+      <div id="customRow" class="custom-row hidden">
+        <input id="customInput" type="text" placeholder="e.g. 192.168.1.0/24 or 10.0.0.1-50" />
+        <button id="btnCustomRun" class="act-btn primary sm" type="button">Scan</button>
+      </div>
+
+      <div class="progress-wrap">
+        <div class="progress-top">
+          <div class="phase-line">
+            <span id="phaseDot" class="dot"></span>
+            <span id="phaseText">Ready</span>
+          </div>
+          <span id="statsText" class="mono muted">0.0s · TX 0</span>
+        </div>
+        <div class="rail"><div id="progressBar" class="fill" style="width: 0%;"></div></div>
+      </div>
+    </section>
+
+    <div id="noticeBar" class="notice hidden"></div>
+
+    <!-- Search + Toolbar -->
+    <section class="toolbar">
+      <div class="search-box">
+        <input id="searchInput" type="text" placeholder="Search IP, vendor, name, port, note…" />
+        <button id="btnClearSearch" class="clear-x hidden" type="button">×</button>
+      </div>
+      <span id="countPill" class="count-pill mono">0</span>
+      <button id="btnVerifyAll" class="chip-btn" type="button">Verify</button>
+      <button id="btnExport" class="chip-btn" type="button">Share</button>
+      <button id="btnClear" class="chip-btn muted-btn" type="button">Clear</button>
+    </section>
+
+    <!-- Unified Device List (no category segregation) -->
+    <main class="list-wrap" id="listWrap">
+      <div id="deviceList" class="device-list"></div>
+      <div id="emptyState" class="empty">
+        <div class="empty-title" id="emptyTitle">No devices found yet</div>
+        <p id="emptyDesc">Connect to Wi-Fi or a USB-C Ethernet adapter and tap <strong>Quick Find</strong>. All active IPs appear together here sorted by IP address.</p>
+      </div>
+    </main>
+  </div>
+
+  <!-- Bottom-Sheet Device Inspector -->
+  <div id="sheetBackdrop" class="backdrop hidden"></div>
+  <aside id="detailSheet" class="sheet hidden" aria-label="Device details">
+    <div class="sheet-handle"></div>
+    <div class="sheet-head">
+      <div>
+        <div id="dIp" class="mono sheet-ip">-</div>
+        <div id="dVendor" class="sheet-vendor">-</div>
+      </div>
+      <button id="btnCloseSheet" class="icon-btn" type="button">×</button>
+    </div>
+    <div class="sheet-actions">
+      <button id="btnCopyIp" class="act-btn primary sm" type="button">Copy IP</button>
+      <button id="btnCopyMac" class="act-btn sm" type="button">Copy MAC</button>
+      <button id="btnVerifyOne" class="act-btn sm" type="button">Verify Ports</button>
+      <button id="btnOpenWeb" class="act-btn sm hidden" type="button">Web UI ↗</button>
+    </div>
+    <div class="sheet-scroll">
+      <dl id="dSpecs" class="specs"></dl>
+      <h3>Open Ports &amp; Services</h3>
+      <div id="dPorts" class="ports"></div>
+      <h3>Field Note</h3>
+      <textarea id="dNote" rows="2" placeholder="e.g. Line 2 Packaging FX5U"></textarea>
+      <div class="note-row">
+        <span id="dNoteStatus" class="muted"></span>
+        <button id="btnSaveNote" class="act-btn sm" type="button">Save Note</button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Factory Defaults Modal -->
+  <div id="refBackdrop" class="backdrop hidden"></div>
+  <div id="refSheet" class="sheet hidden" aria-label="Factory default IPs">
+    <div class="sheet-handle"></div>
+    <div class="sheet-head">
+      <div>
+        <div class="sheet-ip">Default IPs</div>
+        <div class="sheet-vendor">Tap any IP to copy</div>
+      </div>
+      <button id="btnCloseRef" class="icon-btn" type="button">×</button>
+    </div>
+    <div class="sheet-pad">
+      <input id="refSearch" type="text" placeholder="Search brand, model, IP, protocol…" />
+    </div>
+    <div class="sheet-scroll" id="refList"></div>
+  </div>
+
+  <!-- Android Mode Info Modal -->
+  <div id="infoBackdrop" class="backdrop hidden"></div>
+  <div id="infoSheet" class="sheet hidden" aria-label="Android capabilities">
+    <div class="sheet-handle"></div>
+    <div class="sheet-head">
+      <div>
+        <div class="sheet-ip">Android Scanner Notes</div>
+        <div class="sheet-vendor" id="infoModel">Max Ip Finder v1.0.0</div>
+      </div>
+      <button id="btnCloseInfo" class="icon-btn" type="button">×</button>
+    </div>
+    <div class="sheet-scroll info-copy">
+      <p><strong>Works without root on Wi-Fi &amp; USB-C Ethernet:</strong></p>
+      <ul>
+        <li>Same-subnet LAN sweep (ICMP + fast TCP probe with slot-safe <code>RST</code>)</li>
+        <li>EtherNet/IP CIP ListIdentity (UDP 44818)</li>
+        <li>Mitsubishi SLMP Node Search (<code>0x0E30</code>)</li>
+        <li>Beckhoff TwinCAT ADS Discovery (UDP 48899)</li>
+        <li>29-port TCP verification &amp; CSV/JSON Share Sheet export</li>
+      </ul>
+      <p><strong>Android OS limitations (unrooted phones):</strong></p>
+      <ul>
+        <li>Android blocks raw Layer 2 sockets, so <strong>PROFINET DCP</strong> (no-IP PLCs) and <strong>cross-subnet ARP sweeps</strong> require the Windows or macOS desktop app.</li>
+        <li>Android 11+ restricts reading <code>/proc/net/arp</code>, so hardware MAC addresses appear only if reported by the protocol or older/rooted Android.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- Export Choice Sheet -->
+  <div id="expBackdrop" class="backdrop hidden"></div>
+  <div id="expSheet" class="sheet sheet-compact hidden">
+    <div class="sheet-handle"></div>
+    <div class="sheet-head">
+      <div class="sheet-ip">Share / Export Results</div>
+      <button id="btnCloseExp" class="icon-btn" type="button">×</button>
+    </div>
+    <div class="sheet-actions col">
+      <button id="btnExpCsv" class="act-btn primary" type="button">Share CSV Spreadsheet</button>
+      <button id="btnExpJson" class="act-btn" type="button">Share JSON Data</button>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+  <script src="app.js"></script>
+</body>
+</html>

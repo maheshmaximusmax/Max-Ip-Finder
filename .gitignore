@@ -5,8 +5,15 @@ release/
 *.pkg
 *.exe
 *.dmg
+*.apk
 *.zip
 assets/max_ip_finder.icns
+
+# Android / Gradle build outputs
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
 
 # Python cache & virtual environments
 __pycache__/
