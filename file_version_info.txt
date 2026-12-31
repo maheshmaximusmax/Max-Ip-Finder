@@ -1,7 +1,7 @@
 VSVersionInfo(
   ffi=FixedFileInfo(
-    filevers=(1, 1, 0, 0),
-    prodvers=(1, 1, 0, 0),
+    filevers=(1, 2, 0, 0),
+    prodvers=(1, 2, 0, 0),
     mask=0x3f,
     flags=0x0,
     OS=0x40004,
@@ -16,12 +16,12 @@ VSVersionInfo(
         [
           StringStruct('CompanyName', 'Max Engineering Tools'),
           StringStruct('FileDescription', 'Max Ip Finder - Cross-Platform Industrial & LAN IP Finder'),
-          StringStruct('FileVersion', '1.1.0.0'),
+          StringStruct('FileVersion', '1.2.0.0'),
           StringStruct('InternalName', 'Max Ip Finder'),
           StringStruct('LegalCopyright', 'Copyright (c) 2026 Max Engineering Tools'),
           StringStruct('OriginalFilename', 'Max Ip Finder.exe'),
           StringStruct('ProductName', 'Max Ip Finder'),
-          StringStruct('ProductVersion', '1.1.0.0'),
+          StringStruct('ProductVersion', '1.2.0.0'),
         ]
       )
     ]),

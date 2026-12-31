@@ -280,7 +280,7 @@ class TestScannerAndSubnets(unittest.TestCase):
         self.assertIn("restricted", st)
         self.assertGreaterEqual(len(adapters), 1)
         self.assertEqual(APP_NAME, "Max Ip Finder")
-        self.assertEqual(APP_VERSION, "1.1.0")
+        self.assertEqual(APP_VERSION, "1.2.0")
 
 
 class TestEnrichmentAndDetails(unittest.TestCase):

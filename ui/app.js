@@ -5,7 +5,7 @@
   const CHECK_SVG = `<svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5l3.2 3.2L13 4.8"/></svg>`;
 
   const appState = {
-    appInfo: { name: "Max Ip Finder", version: "1.1.0", is_admin: false, is_desktop: false },
+    appInfo: { name: "Max Ip Finder", version: "1.2.0", is_admin: false, is_desktop: false },
     npcap: { ready: false, installed: false, restricted: false, mode_label: "Checking…", detail: "" },
     adapters: [],
     devices: [],
@@ -104,7 +104,7 @@
       ? (isMac ? "Engine: libpcap Layer 2" : "Engine: Npcap Layer 2")
       : (np.restricted ? "Engine: Admin Required (L2)" : (isMac ? "Engine: Standard macOS" : "Engine: Standard Windows"));
     $("sbPriv").textContent = appState.appInfo.is_admin ? "Administrator" : "Standard User";
-    $("sbVersion").textContent = `${appState.appInfo.name || "Max Ip Finder"} v${appState.appInfo.version || "1.1.0"}`;
+    $("sbVersion").textContent = `${appState.appInfo.name || "Max Ip Finder"} v${appState.appInfo.version || "1.2.0"}`;
     if (appState.ouiCount) $("sbOui").textContent = `OUI DB: ${appState.ouiCount} prefixes`;
 
     const summary = $("driverSummaryBox");
@@ -327,7 +327,7 @@
     const subDetail = subParts.slice(0, 3).join(" · ");
 
     const vendorDisp = d.vendor || "Unknown";
-    const macTag = d.mac_type && d.mac_type.startsWith("Private")
+    const macTag = (d.mac_type && d.mac_type.startsWith("Private") && vendorDisp !== "Randomized / Private MAC")
       ? `<div class="vendor-sub">Private MAC</div>`
       : (d.manufacturer && d.manufacturer !== vendorDisp ? `<div class="vendor-sub">${esc(d.manufacturer)}</div>` : "");
 
@@ -345,9 +345,9 @@
       <td class="col-ip">
         <div class="cell-copy">
           <span class="ip-val ${d.ip ? "" : "ip-none"}">${esc(ipDisp)}</span>
-          ${roleBadges}
           ${d.ip ? `<button class="copy-ico" type="button" data-copy="${esc(d.ip)}" data-label="IP" title="Copy IP">${COPY_SVG}</button>` : ""}
         </div>
+        ${roleBadges ? `<div class="role-row">${roleBadges}</div>` : ""}
       </td>
       <td class="col-mac">
         <div class="cell-copy">
@@ -556,7 +556,7 @@
 
     const ttlText = dev.ttl ? `TTL ${dev.ttl}${dev.os_hint ? ` · ${dev.os_hint}` : ""}` : (dev.os_hint || "—");
     const rows = [
-      ["MAC Address", `<span class="mono">${esc(dev.mac || "—")}</span>`],
+      ["MAC Address", dev.mac ? `<span class="mono">${esc(dev.mac)}</span>` : "—"],
       ["MAC Scope", esc(dev.mac_type || "—")],
       ["Network Role", (dev.roles || []).length ? esc(dev.roles.join(", ")) : "—"],
       ["Hostname", esc(dev.hostname || "—")],
@@ -567,18 +567,18 @@
       ["Model", esc(dev.model_name || "—")],
       ["Device Type", esc(dev.device_type || "—")],
       ["HTTP Title", esc(dev.http_title || "—")],
-      ["Server Banner", `<span class="mono">${esc(dev.server_banner || "—")}</span>`],
-      ["SSH Banner", `<span class="mono">${esc(dev.ssh_banner || "—")}</span>`],
+      ["Server Banner", dev.server_banner ? `<span class="mono">${esc(dev.server_banner)}</span>` : "—"],
+      ["SSH Banner", dev.ssh_banner ? `<span class="mono">${esc(dev.ssh_banner)}</span>` : "—"],
       ["OS / Stack Hint", esc(ttlText)],
-      ["Subnet Mask", `<span class="mono">${esc(dev.netmask || "—")}</span>`],
-      ["Gateway", `<span class="mono">${esc(dev.gateway || "—")}</span>`],
-      ["AMS Net ID", `<span class="mono">${esc(dev.ams_net_id || "—")}</span>`],
+      ["Subnet Mask", dev.netmask ? `<span class="mono">${esc(dev.netmask)}</span>` : "—"],
+      ["Gateway", dev.gateway ? `<span class="mono">${esc(dev.gateway)}</span>` : "—"],
+      ["AMS Net ID", dev.ams_net_id ? `<span class="mono">${esc(dev.ams_net_id)}</span>` : "—"],
       ["Serial / Rev", esc([dev.serial, dev.revision ? `Rev ${dev.revision}` : ""].filter(Boolean).join(" · ") || "—")],
       ["Ping / RTT", dev.ping_ms !== null && dev.ping_ms !== undefined ? `<span class="mono">${esc(dev.ping_ms)} ms</span>` : "Not measured"],
       ["Discovery Via", esc((dev.sources || []).join(", ") || "—")],
       ["Seen", `<span class="mono">${esc(dev.first_seen || "—")} → ${esc(dev.last_seen || "—")}</span>`],
     ];
-    $("drawerMeta").innerHTML = rows.filter(([k, v]) => v !== "—" || ["MAC Address", "MAC Scope", "Hostname", "Station / Friendly", "Manufacturer", "OS / Stack Hint", "Ping / RTT", "Discovery Via", "Seen"].includes(k)).map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("");
+    $("drawerMeta").innerHTML = rows.filter(([k, v]) => v !== "—" || ["MAC Address", "MAC Scope", "Hostname", "Manufacturer", "OS / Stack Hint", "Ping / RTT", "Discovery Via", "Seen"].includes(k)).map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("");
 
     const portsEl = $("drawerPorts");
     if (dev.port_labels && dev.port_labels.length) {
@@ -597,6 +597,9 @@
     document.querySelectorAll("#cmdModeTabs .seg-btn").forEach((b) => {
       b.classList.toggle("active", b.dataset.cmdmode === appState.cmdMode);
     });
+    if (window.LiquidGlass && window.LiquidGlass.refreshSegments) {
+      window.LiquidGlass.refreshSegments();
+    }
 
     if (document.activeElement !== $("drawerNote")) {
       $("drawerNote").value = dev.note || "";

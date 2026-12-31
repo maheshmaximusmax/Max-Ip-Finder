@@ -13,8 +13,8 @@ using Microsoft.Win32;
 [assembly: AssemblyCompany("Max Engineering Tools")]
 [assembly: AssemblyProduct("Max Ip Finder")]
 [assembly: AssemblyCopyright("Copyright (c) 2026 Max Engineering Tools")]
-[assembly: AssemblyVersion("1.1.0.0")]
-[assembly: AssemblyFileVersion("1.1.0.0")]
+[assembly: AssemblyVersion("1.2.0.0")]
+[assembly: AssemblyFileVersion("1.2.0.0")]
 
 namespace MaxIpFinderUninstaller
 {

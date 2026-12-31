@@ -7,9 +7,34 @@
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
+  <!-- Hidden SVG Optics Host (Snell's Law squircle bezel displacement filter) -->
+  <svg id="lgSvgDefs" width="0" height="0" style="position:absolute;pointer-events:none;" aria-hidden="true">
+    <defs>
+      <filter id="lg-refract" x="-10%" y="-10%" width="120%" height="120%" color-interpolation-filters="sRGB">
+        <feImage id="lgDispImage" x="0" y="0" width="100%" height="100%" preserveAspectRatio="none" result="disp" />
+        <feDisplacementMap in="SourceGraphic" in2="disp" scale="12" xChannelSelector="R" yChannelSelector="G" result="bent" />
+        <feColorMatrix in="bent" type="matrix" values="1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0" result="r" />
+        <feOffset in="r" dx="0.65" dy="0" result="rOff" />
+        <feColorMatrix in="bent" type="matrix" values="0 0 0 0 0  0 1 0 0 0  0 0 0 0 0  0 0 0 1 0" result="g" />
+        <feColorMatrix in="bent" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 1 0 0  0 0 0 1 0" result="b" />
+        <feOffset in="b" dx="-0.65" dy="0" result="bOff" />
+        <feBlend in="rOff" in2="g" mode="screen" result="rg" />
+        <feBlend in="rg" in2="bOff" mode="screen" result="rgb" />
+      </filter>
+    </defs>
+  </svg>
+
+  <!-- Living Ambient Caustic Mesh (gives translucent Liquid Glass real light & color to refract) -->
+  <div class="lg-ambient" aria-hidden="true">
+    <span class="lg-orb lg-orb-1"></span>
+    <span class="lg-orb lg-orb-2"></span>
+    <span class="lg-orb lg-orb-3"></span>
+    <span class="lg-orb lg-orb-4"></span>
+  </div>
+
   <div class="shell">
-    <!-- Top Application Bar -->
-    <header class="titlebar">
+    <!-- Top Floating Liquid Glass Bar -->
+    <header class="titlebar lg-panel">
       <div class="brand">
         <img src="logo.png" alt="Max Ip Finder logo" class="brand-img" width="28" height="28" />
         <div class="brand-text">
@@ -48,8 +73,8 @@
       <div class="notice-actions" id="noticeActions"></div>
     </div>
 
-    <!-- Command Ribbon -->
-    <section class="ribbon" aria-label="Scanner controls">
+    <!-- Floating Liquid Glass Command Ribbon -->
+    <section class="ribbon lg-panel" aria-label="Scanner controls">
       <div class="ribbon-adapter">
         <label for="adapterSelect" class="micro-label">Interface</label>
         <div class="adapter-control">
@@ -102,7 +127,7 @@
     </section>
 
     <!-- Custom Target Row -->
-    <div id="customBar" class="custom-bar hidden">
+    <div id="customBar" class="custom-bar lg-panel hidden">
       <label for="customRangeInput" class="micro-label">Targets</label>
       <input id="customRangeInput" type="text" spellcheck="false" placeholder="Examples: 10.0.0.0/24, 172.16.1.1-172.16.1.254, 192.168.50.10" />
       <button id="btnCustomStart" class="btn btn-accent" type="button">Run Custom Scan</button>
@@ -110,7 +135,7 @@
     </div>
 
     <!-- Scan Progress Strip -->
-    <div class="progress-strip">
+    <div class="progress-strip lg-panel">
       <div class="progress-left">
         <span id="phaseDot" class="phase-dot idle"></span>
         <span id="phaseText" class="phase-text">Ready — connect your Ethernet cable and run Quick Find.</span>
@@ -127,7 +152,7 @@
     </div>
 
     <!-- Search & Action Toolbar -->
-    <section class="toolbar" aria-label="Search and actions">
+    <section class="toolbar lg-panel" aria-label="Search and actions">
       <div class="toolbar-left">
         <div class="search-wrap">
           <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="7" cy="7" r="4.6"/><path d="M10.5 10.5L13.8 13.8"/></svg>
@@ -146,8 +171,8 @@
       </div>
     </section>
 
-    <!-- Main Data Grid Workspace -->
-    <main class="workspace">
+    <!-- Main Glass Data Grid Workspace -->
+    <main class="workspace lg-card">
       <div class="grid-scroll" id="gridScroll">
         <table class="data-grid" id="devicesTable">
           <thead>
@@ -183,8 +208,8 @@
       </div>
     </main>
 
-    <!-- Bottom Desktop Status Bar -->
-    <footer class="statusbar">
+    <!-- Bottom Floating Glass Status Capsule -->
+    <footer class="statusbar lg-panel">
       <div class="sb-left">
         <span id="sbEngine">Engine: checking…</span>
         <span class="sb-sep">•</span>
@@ -195,7 +220,7 @@
       <div class="sb-right">
         <span id="sbOui">OUI DB: —</span>
         <span class="sb-sep">•</span>
-        <span id="sbVersion">Max Ip Finder v1.1.0</span>
+        <span id="sbVersion">Max Ip Finder v1.2.0</span>
       </div>
     </footer>
   </div>
@@ -349,6 +374,7 @@
   <!-- Toast -->
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
+  <script src="liquid_glass.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

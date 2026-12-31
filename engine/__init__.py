@@ -8,8 +8,8 @@ import tempfile
 from pathlib import Path
 
 APP_NAME = "Max Ip Finder"
-APP_VERSION = "1.1.0"
-APP_ID = "MaxIpFinder.Desktop.1.1"
+APP_VERSION = "1.2.0"
+APP_ID = "MaxIpFinder.Desktop.1.2"
 APP_PUBLISHER = "Max Engineering Tools"
 
 
