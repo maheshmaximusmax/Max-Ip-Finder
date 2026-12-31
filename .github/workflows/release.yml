@@ -241,10 +241,11 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TARGET_TAG: ${{ inputs.tag || github.ref_name }}
+          REPO: ${{ github.repository }}
         run: |
           mkdir -p sums
-          gh release download "$TARGET_TAG" -D sums --pattern "*.exe" --pattern "*.dmg" --pattern "*.apk"
+          gh release download "$TARGET_TAG" -R "$REPO" -D sums --pattern "*.exe" --pattern "*.dmg" --pattern "*.apk"
           cd sums
           sha256sum * | sort -k2 > SHA256SUMS.txt
           cat SHA256SUMS.txt
-          gh release upload "$TARGET_TAG" SHA256SUMS.txt --clobber
+          gh release upload "$TARGET_TAG" SHA256SUMS.txt -R "$REPO" --clobber
