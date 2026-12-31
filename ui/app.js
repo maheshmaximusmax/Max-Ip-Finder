@@ -5,7 +5,7 @@
   const CHECK_SVG = `<svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5l3.2 3.2L13 4.8"/></svg>`;
 
   const appState = {
-    appInfo: { name: "Max Ip Finder", version: "1.0.0", is_admin: false, is_desktop: false },
+    appInfo: { name: "Max Ip Finder", version: "1.1.0", is_admin: false, is_desktop: false },
     npcap: { ready: false, installed: false, restricted: false, mode_label: "Checking…", detail: "" },
     adapters: [],
     devices: [],
@@ -104,7 +104,7 @@
       ? (isMac ? "Engine: libpcap Layer 2" : "Engine: Npcap Layer 2")
       : (np.restricted ? "Engine: Admin Required (L2)" : (isMac ? "Engine: Standard macOS" : "Engine: Standard Windows"));
     $("sbPriv").textContent = appState.appInfo.is_admin ? "Administrator" : "Standard User";
-    $("sbVersion").textContent = `${appState.appInfo.name || "Max Ip Finder"} v${appState.appInfo.version || "1.0.0"}`;
+    $("sbVersion").textContent = `${appState.appInfo.name || "Max Ip Finder"} v${appState.appInfo.version || "1.1.0"}`;
     if (appState.ouiCount) $("sbOui").textContent = `OUI DB: ${appState.ouiCount} prefixes`;
 
     const summary = $("driverSummaryBox");
@@ -174,7 +174,10 @@
       appState.referenceDefaults = refData.factory_defaults || [];
       appState.ouiCount = refData.oui_count || 0;
       appState.referenceLoaded = true;
-      $("refSubtitle").textContent = `${appState.ouiCount} verified industrial OUIs · ${(refData.ports || []).length} TCP probe ports · Click any IP to copy`;
+      const portCount = (refData.ports || []).length;
+      $("refSubtitle").textContent = `${appState.ouiCount} verified OUIs · ${portCount} TCP probe ports · Click any IP to copy`;
+      const dpc = $("driverPortCount");
+      if (dpc && portCount) dpc.textContent = String(portCount);
       renderDriverUI();
     } catch {
       // Non-fatal during initial boot
@@ -224,10 +227,23 @@
     const hay = [
       dev.ip,
       dev.mac,
+      dev.mac_type,
       dev.vendor,
+      dev.manufacturer,
+      dev.model_name,
+      dev.friendly_name,
       dev.station_name,
       dev.product_name,
       dev.device_type,
+      dev.hostname,
+      dev.netbios_name,
+      dev.workgroup,
+      dev.mdns_name,
+      dev.http_title,
+      dev.server_banner,
+      dev.ssh_banner,
+      dev.os_hint,
+      (dev.roles || []).join(" "),
       dev.ams_net_id,
       dev.note,
       (dev.sources || []).join(" "),
@@ -289,9 +305,31 @@
   function rowHtml(d) {
     const ipDisp = d.ip || "—";
     const macDisp = d.mac || "—";
-    const nameParts = [d.station_name || d.product_name, d.device_type, d.ams_net_id ? `AMS ${d.ams_net_id}` : ""].filter(Boolean);
-    const mainDetail = nameParts[0] || (d.sources || []).slice(0, 2).join(", ");
-    const subDetail = nameParts.length > 1 ? nameParts.slice(1).join(" · ") : (d.note ? d.note : "");
+    const roleBadges = (d.roles || []).map((r) => `<span class="role-badge role-${esc(r.toLowerCase())}">${esc(r)}</span>`).join("");
+    const primaryCandidates = [
+      d.friendly_name || d.station_name || d.product_name,
+      d.hostname || d.netbios_name || d.mdns_name,
+      d.http_title,
+    ].filter(Boolean);
+    const mainDetail = primaryCandidates[0] || (d.sources || []).slice(0, 2).join(", ");
+    const subParts = [];
+    if (d.model_name && d.model_name !== mainDetail) subParts.push(d.model_name);
+    if (d.device_type && d.device_type !== mainDetail) subParts.push(d.device_type);
+    if (d.hostname && d.hostname !== mainDetail) subParts.push(d.hostname);
+    if (d.workgroup) subParts.push(`WG ${d.workgroup}`);
+    if (d.ams_net_id) subParts.push(`AMS ${d.ams_net_id}`);
+    if (d.http_title && d.http_title !== mainDetail) subParts.push(`"${d.http_title.slice(0, 38)}"`);
+    if (d.os_hint) subParts.push(d.os_hint.split(" / ")[0]);
+    if (!subParts.length && d.mac_type && d.mac_type.startsWith("Private")) {
+      subParts.push("iOS / Android / Win privacy MAC");
+    }
+    if (d.note) subParts.push(d.note);
+    const subDetail = subParts.slice(0, 3).join(" · ");
+
+    const vendorDisp = d.vendor || "Unknown";
+    const macTag = d.mac_type && d.mac_type.startsWith("Private")
+      ? `<div class="vendor-sub">Private MAC</div>`
+      : (d.manufacturer && d.manufacturer !== vendorDisp ? `<div class="vendor-sub">${esc(d.manufacturer)}</div>` : "");
 
     const portsHtml = (d.port_labels && d.port_labels.length)
       ? d.port_labels.slice(0, 3).map((p) => `<span class="ptag ${p.category !== "Device" ? "ind" : ""}">${esc(p.port)} ${esc(p.label.split(" ")[0])}</span>`).join("") +
@@ -301,12 +339,13 @@
     const verifying = appState.verifyingKey === d.key;
     const pingTxt = d.ping_ms === null || d.ping_ms === undefined
       ? `<span class="ping-val ping-none">—</span>`
-      : `<span class="ping-val ${d.ping_ms <= 5 ? "ping-fast" : ""}">${esc(d.ping_ms)} ms</span>`;
+      : `<span class="ping-val ${d.ping_ms <= 5 ? "ping-fast" : ""}" title="${d.ttl ? `TTL ${esc(d.ttl)}${d.os_hint ? ` · ${esc(d.os_hint)}` : ""}` : ""}">${esc(d.ping_ms)} ms</span>`;
 
     return `
       <td class="col-ip">
         <div class="cell-copy">
           <span class="ip-val ${d.ip ? "" : "ip-none"}">${esc(ipDisp)}</span>
+          ${roleBadges}
           ${d.ip ? `<button class="copy-ico" type="button" data-copy="${esc(d.ip)}" data-label="IP" title="Copy IP">${COPY_SVG}</button>` : ""}
         </div>
       </td>
@@ -316,7 +355,7 @@
           ${d.mac ? `<button class="copy-ico" type="button" data-copy="${esc(d.mac)}" data-label="MAC" title="Copy MAC">${COPY_SVG}</button>` : ""}
         </div>
       </td>
-      <td class="col-vendor ${d.is_industrial_oui ? "vendor-known" : "vendor-unk"}">${esc(d.vendor || "Unknown")}</td>
+      <td class="col-vendor ${d.is_industrial_oui ? "vendor-known" : "vendor-unk"}">${esc(vendorDisp)}${macTag}</td>
       <td class="col-details">
         <div class="detail-primary">${esc(mainDetail)}${d.note ? `<span class="note-pip" title="${esc(d.note)}">●</span>` : ""}</div>
         ${subDetail ? `<div class="detail-secondary">${esc(subDetail)}</div>` : ""}
@@ -334,7 +373,11 @@
 
   function rowSignature(d) {
     return [
-      d.ip, d.mac, d.vendor, d.category, d.station_name, d.product_name, d.device_type,
+      d.ip, d.mac, d.mac_type, d.vendor, d.manufacturer, d.model_name, d.friendly_name,
+      d.category, d.station_name, d.product_name, d.device_type,
+      d.hostname, d.netbios_name, d.workgroup, d.mdns_name,
+      d.http_title, d.server_banner, d.ssh_banner, d.ttl, d.os_hint,
+      (d.roles || []).join(","),
       d.ams_net_id, d.note, d.ping_ms, d.verified_at,
       (d.open_ports || []).join(","),
       (d.sources || []).join(","),
@@ -498,7 +541,8 @@
     $("drawerVerify").disabled = !dev.ip || appState.verifyingKey === dev.key || appState.running;
     $("drawerVerify").textContent = appState.verifyingKey === dev.key ? "Verifying…" : "Verify Ports";
 
-    const hasHttp = (dev.open_ports || []).includes(80) || (dev.open_ports || []).includes(443);
+    const openPorts = dev.open_ports || [];
+    const hasHttp = openPorts.includes(80) || openPorts.includes(443) || openPorts.includes(8080) || openPorts.includes(8443);
     $("drawerOpenWeb").classList.toggle("hidden", !hasHttp || !dev.ip);
 
     const sub = dev.subnet || {};
@@ -510,10 +554,22 @@
       cbox.classList.add("hidden");
     }
 
+    const ttlText = dev.ttl ? `TTL ${dev.ttl}${dev.os_hint ? ` · ${dev.os_hint}` : ""}` : (dev.os_hint || "—");
     const rows = [
       ["MAC Address", `<span class="mono">${esc(dev.mac || "—")}</span>`],
-      ["Station / Model", esc(dev.station_name || dev.product_name || "—")],
+      ["MAC Scope", esc(dev.mac_type || "—")],
+      ["Network Role", (dev.roles || []).length ? esc(dev.roles.join(", ")) : "—"],
+      ["Hostname", esc(dev.hostname || "—")],
+      ["NetBIOS / WG", esc([dev.netbios_name, dev.workgroup].filter(Boolean).join(" / ") || "—")],
+      ["mDNS Name", esc(dev.mdns_name || "—")],
+      ["Station / Friendly", esc(dev.friendly_name || dev.station_name || dev.product_name || "—")],
+      ["Manufacturer", esc(dev.manufacturer || dev.vendor || "—")],
+      ["Model", esc(dev.model_name || "—")],
       ["Device Type", esc(dev.device_type || "—")],
+      ["HTTP Title", esc(dev.http_title || "—")],
+      ["Server Banner", `<span class="mono">${esc(dev.server_banner || "—")}</span>`],
+      ["SSH Banner", `<span class="mono">${esc(dev.ssh_banner || "—")}</span>`],
+      ["OS / Stack Hint", esc(ttlText)],
       ["Subnet Mask", `<span class="mono">${esc(dev.netmask || "—")}</span>`],
       ["Gateway", `<span class="mono">${esc(dev.gateway || "—")}</span>`],
       ["AMS Net ID", `<span class="mono">${esc(dev.ams_net_id || "—")}</span>`],
@@ -522,7 +578,7 @@
       ["Discovery Via", esc((dev.sources || []).join(", ") || "—")],
       ["Seen", `<span class="mono">${esc(dev.first_seen || "—")} → ${esc(dev.last_seen || "—")}</span>`],
     ];
-    $("drawerMeta").innerHTML = rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("");
+    $("drawerMeta").innerHTML = rows.filter(([k, v]) => v !== "—" || ["MAC Address", "MAC Scope", "Hostname", "Station / Friendly", "Manufacturer", "OS / Stack Hint", "Ping / RTT", "Discovery Via", "Seen"].includes(k)).map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("");
 
     const portsEl = $("drawerPorts");
     if (dev.port_labels && dev.port_labels.length) {
@@ -530,7 +586,7 @@
     } else if (dev.verified_at) {
       portsEl.innerHTML = `<span class="micro-muted">No common industrial ports responded (verified ${esc(dev.verified_at)}).</span>`;
     } else {
-      portsEl.innerHTML = `<span class="micro-muted">Click <strong>Verify Ports</strong> to probe 29 industrial and web TCP ports.</span>`;
+      portsEl.innerHTML = `<span class="micro-muted">Click <strong>Verify Ports</strong> to probe industrial, camera, and web TCP ports.</span>`;
     }
 
     const cmds = buildAdapterCommands(dev);
@@ -844,11 +900,16 @@
     $("drawerOpenWeb").addEventListener("click", async () => {
       const d = appState.devices.find((x) => x.key === appState.selectedKey);
       if (!d || !d.ip) return;
-      const proto = (d.open_ports || []).includes(443) && !(d.open_ports || []).includes(80) ? "https" : "http";
+      const ports = d.open_ports || [];
+      let url = `http://${d.ip}/`;
+      if (ports.includes(80)) url = `http://${d.ip}/`;
+      else if (ports.includes(443)) url = `https://${d.ip}/`;
+      else if (ports.includes(8080)) url = `http://${d.ip}:8080/`;
+      else if (ports.includes(8443)) url = `https://${d.ip}:8443/`;
       await fetch("/api/open-url", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ url: `${proto}://${d.ip}/` }),
+        body: JSON.stringify({ url }),
       });
     });
 

@@ -123,10 +123,19 @@ def _export_csv(devices: list[dict[str, Any]]) -> bytes:
     writer.writerow([
         "IP Address",
         "MAC Address",
+        "MAC Scope",
         "Brand / Vendor",
-        "Category",
-        "Station / Product Name",
+        "Roles",
+        "Hostname",
+        "NetBIOS / Workgroup",
+        "mDNS Name",
+        "Station / Friendly / Model",
+        "Manufacturer",
         "Device Type",
+        "HTTP Title",
+        "Server / SSH Banner",
+        "TTL",
+        "OS / Stack Hint",
         "AMS Net ID",
         "Serial",
         "Revision",
@@ -143,13 +152,25 @@ def _export_csv(devices: list[dict[str, Any]]) -> bytes:
     for d in devices:
         sub = d.get("subnet") or {}
         ports = ", ".join(f"{p['port']} ({p['label']})" for p in d.get("port_labels", []))
+        nb_wg = " / ".join(x for x in (d.get("netbios_name"), d.get("workgroup")) if x)
+        model_disp = " · ".join(x for x in (d.get("station_name") or d.get("product_name") or d.get("friendly_name"), d.get("model_name")) if x)
+        banners = " | ".join(x for x in (d.get("server_banner"), d.get("ssh_banner")) if x)
         writer.writerow([
             d.get("ip", ""),
             d.get("mac", ""),
+            d.get("mac_type", ""),
             d.get("vendor", ""),
-            d.get("category", ""),
-            d.get("station_name") or d.get("product_name", ""),
+            ", ".join(d.get("roles", [])),
+            d.get("hostname", ""),
+            nb_wg,
+            d.get("mdns_name", ""),
+            model_disp,
+            d.get("manufacturer", ""),
             d.get("device_type", ""),
+            d.get("http_title", ""),
+            banners,
+            "" if d.get("ttl") is None else d["ttl"],
+            d.get("os_hint", ""),
             d.get("ams_net_id", ""),
             d.get("serial", ""),
             d.get("revision", ""),

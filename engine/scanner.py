@@ -16,6 +16,15 @@ from pathlib import Path
 from typing import Any
 
 from . import get_user_data_dir
+from .enrich import (
+    classify_ttl,
+    discover_mdns_hosts,
+    discover_ssdp_upnp,
+    enrich_device_quick,
+    get_network_context,
+    probe_http_banner,
+    probe_ssh_banner,
+)
 from .net_adapters import (
     IS_WINDOWS,
     analyze_subnet_relation,
@@ -29,6 +38,7 @@ from .oui_db import (
     COMMON_192_168_SUBNETS,
     COMMON_OTHER_SUBNETS,
     INDUSTRIAL_TCP_PORTS,
+    classify_mac_type,
     infer_category,
     lookup_mac_vendor,
     port_label,
@@ -258,6 +268,7 @@ class ScanController:
                     rec["key"] = norm_mac
                     rec["mac"] = norm_mac
                     rec["mac_vendor"] = mac_vendor
+                    rec["mac_type"] = classify_mac_type(norm_mac)
                     if not rec.get("is_industrial_oui") and is_ind:
                         rec["vendor"] = mac_vendor
                         rec["is_industrial_oui"] = True
@@ -268,9 +279,18 @@ class ScanController:
                     for src in orphan.get("sources", []):
                         if src not in rec["sources"]:
                             rec["sources"].append(src)
-                    for f in ("station_name", "device_type", "serial", "revision", "ams_net_id", "product_name", "note"):
+                    for f in (
+                        "station_name", "device_type", "serial", "revision", "ams_net_id", "product_name", "note",
+                        "hostname", "netbios_name", "workgroup", "mdns_name", "manufacturer", "model_name",
+                        "friendly_name", "http_title", "server_banner", "ssh_banner", "os_hint",
+                    ):
                         if orphan.get(f) and not rec.get(f):
                             rec[f] = orphan[f]
+                    if orphan.get("ttl") and not rec.get("ttl"):
+                        rec["ttl"] = orphan["ttl"]
+                    for role in orphan.get("roles", []):
+                        if role not in rec.setdefault("roles", []):
+                            rec["roles"].append(role)
                     if orphan.get("is_industrial_oui") and not rec.get("is_industrial_oui"):
                         rec["vendor"] = orphan["vendor"]
                         rec["is_industrial_oui"] = True
@@ -292,6 +312,7 @@ class ScanController:
                 rec = {
                     "key": target_key,
                     "mac": norm_mac,
+                    "mac_type": classify_mac_type(norm_mac),
                     "ip": ip,
                     "netmask": "",
                     "gateway": "",
@@ -305,6 +326,19 @@ class ScanController:
                     "serial": "",
                     "revision": "",
                     "ams_net_id": "",
+                    "hostname": "",
+                    "netbios_name": "",
+                    "workgroup": "",
+                    "mdns_name": "",
+                    "manufacturer": "",
+                    "model_name": "",
+                    "friendly_name": "",
+                    "http_title": "",
+                    "server_banner": "",
+                    "ssh_banner": "",
+                    "ttl": None,
+                    "os_hint": "",
+                    "roles": [],
                     "sources": [source] if source else [],
                     "open_ports": [],
                     "port_labels": [],
@@ -317,6 +351,8 @@ class ScanController:
                 self._devices[target_key] = rec
             else:
                 rec["last_seen"] = now
+                if norm_mac and not rec.get("mac_type"):
+                    rec["mac_type"] = classify_mac_type(norm_mac)
                 if ip and not rec["ip"]:
                     rec["ip"] = ip
                 elif ip and source in ("PROFINET DCP", "EtherNet/IP", "ARP Reply"):
@@ -325,16 +361,37 @@ class ScanController:
                     rec["sources"].append(source)
 
             if extra:
-                for field in ("netmask", "gateway", "station_name", "product_name", "device_type", "serial", "revision", "ams_net_id"):
+                for field in (
+                    "netmask", "gateway", "station_name", "product_name", "device_type", "serial", "revision", "ams_net_id",
+                    "hostname", "netbios_name", "workgroup", "mdns_name", "manufacturer", "model_name",
+                    "friendly_name", "http_title", "server_banner", "ssh_banner", "os_hint",
+                ):
                     val = extra.get(field)
                     if val:
                         rec[field] = val
+                if extra.get("ttl") and not rec.get("ttl"):
+                    ttl_val = int(extra["ttl"])
+                    if 0 < ttl_val <= 255:
+                        rec["ttl"] = ttl_val
+                        if not rec.get("os_hint"):
+                            rec["os_hint"] = classify_ttl(ttl_val)
                 if not rec.get("station_name") and extra.get("product_name"):
                     rec["station_name"] = extra["product_name"]
                 if extra.get("ping_ms") is not None and rec.get("ping_ms") is None:
                     rec["ping_ms"] = extra["ping_ms"]
+                if extra.get("roles"):
+                    for r in extra["roles"]:
+                        if r and r not in rec.setdefault("roles", []):
+                            rec["roles"].append(r)
+                if extra.get("discovered_ports"):
+                    merged_ports = sorted(set(rec["open_ports"]) | set(extra["discovered_ports"]))
+                    rec["open_ports"] = merged_ports
+                    rec["port_labels"] = [{"port": p, "label": port_label(p)[0], "category": port_label(p)[1]} for p in merged_ports]
                 if extra.get("vendor"):
                     rec["vendor"] = extra["vendor"]
+                    rec["is_industrial_oui"] = True
+                elif extra.get("manufacturer") and not rec.get("is_industrial_oui"):
+                    rec["vendor"] = extra["manufacturer"]
                     rec["is_industrial_oui"] = True
                 if extra.get("category") and extra["category"] != "Device":
                     rec["category"] = extra["category"]
@@ -431,6 +488,7 @@ class ScanController:
                 {
                     **d,
                     "sources": list(d["sources"]),
+                    "roles": list(d.get("roles", [])),
                     "open_ports": list(d["open_ports"]),
                     "port_labels": list(d["port_labels"]),
                     "subnet": dict(d.get("subnet") or {}),
@@ -480,6 +538,8 @@ class ScanController:
                 self._run_npcap_scan(adapter, all_adapters, mode, custom_ips)
             else:
                 self._run_fallback_scan(adapter, all_adapters, mode, custom_ips)
+            if mode != "watch" and not self._stop_event.is_set():
+                self._enrich_discovered(adapter, all_adapters)
         except Exception as exc:
             with self._lock:
                 self._error = str(exc)
@@ -532,7 +592,10 @@ class ScanController:
                 self._upsert_device(mac, "", "PROFINET Frame", None, adapter, all_adapters)
             elif kind in ("udp", "ipv4") and ip and ip != adapter.get("ip"):
                 if not ip.startswith(("224.", "239.", "255.")):
-                    self._upsert_device(mac, ip, parsed["source"], None, adapter, all_adapters)
+                    self._upsert_device(mac, ip, parsed["source"], {"ttl": parsed.get("ttl")}, adapter, all_adapters)
+            elif kind in ("icmp", "tcp") and ip and ip != adapter.get("ip"):
+                if not ip.startswith(("224.", "239.", "255.")):
+                    self._upsert_device(mac, ip, parsed["source"], {"ttl": parsed.get("ttl")}, adapter, all_adapters)
 
     def _send_frame(self, sess: PcapSession, frame: bytes) -> None:
         if sess.send(frame):
@@ -860,6 +923,122 @@ class ScanController:
             for ip, mac in arp_map.items():
                 self._upsert_device(mac, ip, "ARP Cache", None, adapter, all_adapters)
 
+    def _enrich_discovered(
+        self,
+        adapter: dict[str, Any],
+        all_adapters: list[dict[str, Any]],
+    ) -> None:
+        """Fast post-scan enrichment: Gateway/DNS roles, SSDP/UPnP, mDNS, PTR, NetBIOS, Ping/TTL & HTTP/SSH banners."""
+        with self._lock:
+            targets = [
+                {
+                    "key": d["key"],
+                    "mac": d.get("mac", ""),
+                    "ip": d.get("ip", ""),
+                    "need_ping": d.get("ping_ms") is None or not d.get("ttl"),
+                    "open_ports": list(d.get("open_ports", [])),
+                }
+                for d in self._devices.values()
+                if d.get("ip")
+            ]
+        if not targets or self._stop_event.is_set():
+            return
+
+        with self._lock:
+            self._phase = f"Enriching device details (0/{min(len(targets), 64)})..."
+            self._current_target = "DNS · NetBIOS · mDNS · UPnP · Banners"
+            self._progress = max(self._progress, 94.0)
+
+        adapter_ip = adapter.get("ip") or ""
+        net_ctx = get_network_context(adapter.get("name", ""), adapter_ip)
+        gw_set = set(net_ctx.get("gateways", []))
+        dns_list = list(net_ctx.get("dns_servers", []))
+        dns_set = set(dns_list)
+
+        # Tag Gateway / DNS roles instantly before network probes
+        for t in targets:
+            roles: list[str] = []
+            if t["ip"] in gw_set:
+                roles.append("Gateway")
+            if t["ip"] in dns_set:
+                roles.append("DNS")
+            if roles:
+                self._upsert_device(t["mac"], t["ip"], "", {"roles": roles}, adapter, all_adapters)
+
+        # Run SSDP/UPnP and mDNS discovery concurrently (~0.7s total)
+        ssdp_map: dict[str, dict[str, str]] = {}
+        mdns_map: dict[str, dict[str, str]] = {}
+        if not self._stop_event.is_set():
+            with ThreadPoolExecutor(max_workers=2) as mcast_ex:
+                f_ssdp = mcast_ex.submit(discover_ssdp_upnp, adapter_ip, 0.7)
+                f_mdns = mcast_ex.submit(discover_mdns_hosts, adapter_ip, 0.65)
+                try:
+                    ssdp_map = f_ssdp.result(timeout=2.2)
+                except Exception:
+                    ssdp_map = {}
+                try:
+                    mdns_map = f_mdns.result(timeout=1.6)
+                except Exception:
+                    mdns_map = {}
+
+        for ip, info in ssdp_map.items():
+            extra: dict[str, Any] = {}
+            if info.get("friendly_name"):
+                extra["friendly_name"] = info["friendly_name"]
+                extra["station_name"] = info["friendly_name"]
+            if info.get("manufacturer"):
+                extra["manufacturer"] = info["manufacturer"]
+            if info.get("model_name"):
+                model = info["model_name"]
+                if info.get("model_number") and info["model_number"] not in model:
+                    model = f"{model} ({info['model_number']})"
+                extra["model_name"] = model
+            if info.get("serial"):
+                extra["serial"] = info["serial"]
+            if info.get("server_banner"):
+                extra["server_banner"] = info["server_banner"]
+            if extra:
+                self._upsert_device("", ip, "UPnP / SSDP", extra, adapter, all_adapters)
+
+        for ip, info in mdns_map.items():
+            extra = {}
+            if info.get("hostname"):
+                extra["mdns_name"] = info["hostname"]
+                extra["hostname"] = info["hostname"]
+            if info.get("model"):
+                extra["model_name"] = info["model"]
+            if extra:
+                self._upsert_device("", ip, "mDNS", extra, adapter, all_adapters)
+
+        # Cap per-host active banner/NetBIOS probes to 64 devices to stay fast on large sweeps
+        enrich_slice = targets[:64]
+        done = 0
+        total = max(1, len(enrich_slice))
+
+        def _probe_one(item: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
+            if self._stop_event.is_set():
+                return (item, {})
+            meta = enrich_device_quick(
+                item["ip"],
+                dns_servers=dns_list or list(gw_set),
+                need_ping=item["need_ping"],
+                known_ports=item["open_ports"] or None,
+            )
+            return (item, meta)
+
+        with ThreadPoolExecutor(max_workers=min(32, total)) as ex:
+            for item, meta in ex.map(_probe_one, enrich_slice):
+                if self._stop_event.is_set():
+                    break
+                done += 1
+                if meta:
+                    src = "NetBIOS" if meta.get("netbios_name") else ""
+                    self._upsert_device(item["mac"], item["ip"], src, meta, adapter, all_adapters)
+                if done % 4 == 0 or done == total:
+                    with self._lock:
+                        self._phase = f"Enriching device details ({done}/{total})"
+                        self._progress = round(94.0 + (5.0 * (done / total)), 1)
+
     def verify_device(self, key: str, adapter_id: str = "") -> dict[str, Any]:
         """Non-intrusive Layer 2 ICMP + TCP SYN+RST port check + unicast ENIP/SLMP/ADS probe."""
         with self._verify_lock:
@@ -880,6 +1059,7 @@ class ScanController:
 
                 open_ports: list[int] = []
                 ping_ms: float | None = None
+                observed_ttl: int | None = None
                 extra_meta: dict[str, Any] = {}
 
                 np_st = npcap_status(list_npcap_devices())
@@ -906,6 +1086,8 @@ class ScanController:
                                 sess.send(build_arp_reply(our_mac, src_ip, mac_to_bytes(parsed["mac"]), parsed["ip"]))
                             elif parsed.get("kind") == "icmp" and parsed.get("ip") == ip and parsed.get("icmp_type") == 0:
                                 ping_ms = round((time.monotonic() - t0) * 1000.0, 1)
+                                if parsed.get("ttl"):
+                                    observed_ttl = int(parsed["ttl"])
                                 break
 
                         port_by_sport: dict[int, int] = {}
@@ -941,12 +1123,16 @@ class ScanController:
                                     if dp not in seen_ports:
                                         seen_ports.add(dp)
                                         open_ports.append(dp)
+                                    if parsed.get("ttl") and not observed_ttl:
+                                        observed_ttl = int(parsed["ttl"])
                             elif parsed.get("kind") in ("enip", "ads", "slmp") and parsed.get("mac") == mac_str:
                                 for mk, mv in parsed.items():
                                     if mv:
                                         extra_meta[mk] = mv
                             elif parsed.get("kind") == "icmp" and parsed.get("ip") == ip and parsed.get("icmp_type") == 0 and ping_ms is None:
                                 ping_ms = round((time.monotonic() - t0) * 1000.0, 1)
+                                if parsed.get("ttl"):
+                                    observed_ttl = int(parsed["ttl"])
                 else:
                     # Driver-free fallback: SendARP (Windows) / ICMP+arp (macOS/Linux) + TCP connect with immediate RST
                     if IS_WINDOWS:
@@ -977,6 +1163,35 @@ class ScanController:
                                 open_ports.append(res)
 
                 open_ports.sort()
+                # Grab HTTP/SSH banners + PTR/NetBIOS/TTL when verifying a device
+                net_ctx = get_network_context(chosen.get("name", ""), chosen.get("ip", ""))
+                enrich_meta = enrich_device_quick(
+                    ip,
+                    dns_servers=net_ctx.get("dns_servers") or net_ctx.get("gateways"),
+                    need_ping=(ping_ms is None or observed_ttl is None),
+                    known_ports=open_ports,
+                )
+                for ek, ev in enrich_meta.items():
+                    if ek not in ("discovered_ports", "ping_ms", "ttl") and ev and not extra_meta.get(ek):
+                        extra_meta[ek] = ev
+                if ping_ms is None and enrich_meta.get("ping_ms") is not None:
+                    ping_ms = enrich_meta["ping_ms"]
+                if observed_ttl is None and enrich_meta.get("ttl"):
+                    observed_ttl = int(enrich_meta["ttl"])
+                if open_ports:
+                    for hp in (80, 8080):
+                        if hp in open_ports and not extra_meta.get("http_title"):
+                            hm = probe_http_banner(ip, port=hp, timeout=0.4)
+                            if hm.get("http_title"):
+                                extra_meta["http_title"] = hm["http_title"]
+                            if hm.get("server_banner") and not extra_meta.get("server_banner"):
+                                extra_meta["server_banner"] = hm["server_banner"]
+                            break
+                    if 22 in open_ports and not extra_meta.get("ssh_banner"):
+                        sb = probe_ssh_banner(ip, port=22, timeout=0.35)
+                        if sb:
+                            extra_meta["ssh_banner"] = sb
+
                 labels = [{"port": p, "label": port_label(p)[0], "category": port_label(p)[1]} for p in open_ports]
                 discovered_mac = str(extra_meta.get("discovered_mac") or "").upper().replace("-", ":")
 
@@ -987,8 +1202,21 @@ class ScanController:
                         rec["port_labels"] = labels
                         if ping_ms is not None:
                             rec["ping_ms"] = ping_ms
+                        if observed_ttl is not None and 0 < observed_ttl <= 255:
+                            rec["ttl"] = observed_ttl
+                            rec["os_hint"] = classify_ttl(observed_ttl)
                         rec["verified_at"] = _now_iso()
-                        for f in ("station_name", "product_name", "device_type", "serial", "revision", "ams_net_id"):
+                        roles = list(rec.get("roles", []))
+                        if ip in set(net_ctx.get("gateways", [])) and "Gateway" not in roles:
+                            roles.append("Gateway")
+                        if ip in set(net_ctx.get("dns_servers", [])) and "DNS" not in roles:
+                            roles.append("DNS")
+                        rec["roles"] = roles
+                        for f in (
+                            "station_name", "product_name", "device_type", "serial", "revision", "ams_net_id",
+                            "hostname", "netbios_name", "workgroup", "mdns_name", "manufacturer", "model_name",
+                            "friendly_name", "http_title", "server_banner", "ssh_banner", "os_hint",
+                        ):
                             if extra_meta.get(f):
                                 rec[f] = extra_meta[f]
                         if extra_meta.get("vendor"):
@@ -1000,6 +1228,7 @@ class ScanController:
                             mv, mc, ind = lookup_mac_vendor(discovered_mac)
                             rec["mac"] = discovered_mac
                             rec["mac_vendor"] = mv
+                            rec["mac_type"] = classify_mac_type(discovered_mac)
                             if not rec.get("is_industrial_oui") and ind:
                                 rec["vendor"] = mv
                                 rec["is_industrial_oui"] = True
@@ -1021,6 +1250,7 @@ class ScanController:
                         snapshot = {
                             **rec,
                             "sources": list(rec["sources"]),
+                            "roles": list(rec.get("roles", [])),
                             "open_ports": list(rec["open_ports"]),
                             "port_labels": list(rec["port_labels"]),
                             "subnet": dict(rec["subnet"]),

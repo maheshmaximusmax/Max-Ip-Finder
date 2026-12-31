@@ -696,18 +696,19 @@ select:disabled { opacity: 0.55; }
   vertical-align: middle;
 }
 
-.col-ip { width: 162px; }
-.col-mac { width: 170px; }
+.col-ip { width: 196px; }
+.col-mac { width: 168px; }
 .col-vendor { width: 185px; }
-.col-ping { width: 76px; text-align: right; }
-.col-subnet { width: 132px; }
-.col-act { width: 78px; text-align: right; }
+.col-ping { width: 74px; text-align: right; }
+.col-subnet { width: 126px; }
+.col-act { width: 76px; text-align: right; }
 td.col-ping { text-align: right; }
 td.col-act { text-align: right; }
 
 .cell-copy {
   display: inline-flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 5px;
 }
 
@@ -749,6 +750,37 @@ tr:hover .copy-ico, tr.selected .copy-ico, .copy-ico:focus-visible, .copy-ico.co
 
 .vendor-known { font-weight: 600; color: var(--text); }
 .vendor-unk { color: var(--text-muted); }
+.vendor-sub {
+  font-size: 10.5px;
+  color: var(--text-muted);
+  font-weight: 400;
+  margin-top: 1px;
+}
+
+.role-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 5px;
+  border-radius: 3px;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  line-height: 1.3;
+  background: var(--info-soft);
+  color: var(--info);
+  border: 1px solid var(--info-line);
+}
+.role-badge.role-gateway {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-color: var(--accent-line);
+}
+.role-badge.role-dns {
+  background: var(--violet-soft);
+  color: var(--violet);
+  border-color: var(--violet-line);
+}
 
 .detail-primary {
   font-size: 12px;

@@ -18,13 +18,13 @@
 </p>
 
 <p>
-  <a href="https://github.com/maheshmaximusmax/Max-Ip-Finder/releases/tag/v1.0.0"><strong>⬇ Download Latest (v1.0.0)</strong></a>
+  <a href="https://github.com/maheshmaximusmax/Max-Ip-Finder/releases/tag/v1.1.0"><strong>⬇ Download Latest (v1.1.0)</strong></a>
   &nbsp;&nbsp;•&nbsp;&nbsp;
-  <a href="#-which-file-should-i-download"><strong>📦 Windows &amp; macOS Files</strong></a>
+  <a href="#-which-file-should-i-download"><strong>📦 Windows, macOS &amp; Android Files</strong></a>
   &nbsp;&nbsp;•&nbsp;&nbsp;
   <a href="#-how-to-use-guide"><strong>📘 How to Use</strong></a>
   &nbsp;&nbsp;•&nbsp;&nbsp;
-  <a href="#-live-demo"><strong>🎬 Demo</strong></a>
+  <a href="#-code-signing--certification"><strong>🔏 Signing &amp; Checksums</strong></a>
 </p>
 
 <br />
@@ -37,27 +37,27 @@
 
 ## 📦 Which File Should I Download?
 
-All 4 builds are available on [**Releases → v1.0.0**](https://github.com/maheshmaximusmax/Max-Ip-Finder/releases/tag/v1.0.0). Every file is self-contained (**no Python required**).
+All builds + **`SHA256SUMS.txt`** checksums are available on [**Releases → v1.1.0**](https://github.com/maheshmaximusmax/Max-Ip-Finder/releases/tag/v1.1.0). Every file is self-contained (**no Python required**).
 
 ### Windows (Windows 10 / 11, 64-bit)
 
 | Software File | Size | Description & Best For |
 | --- | --- | --- |
-| [**`Max.Ip.Finder.Setup.exe`**](https://github.com/maheshmaximusmax/Max-Ip-Finder/releases/tag/v1.0.0) | **~8.65 MB** | **Recommended normal installer.** Runs a setup wizard, lets you choose **Just me** (no Admin prompt) or **All users**, creates Start Menu & Desktop shortcuts, registers in Windows *Installed apps*, and includes an uninstaller (`Uninstall Max Ip Finder.exe`). Launches faster than the portable EXE because files are already extracted. |
-| [**`Max.Ip.Finder.Portable.exe`**](https://github.com/maheshmaximusmax/Max-Ip-Finder/releases/tag/v1.0.0) | **~8.52 MB** | **No-install single EXE.** Just copy onto any Windows laptop or USB drive and double-click. Ideal for field service technicians or locked-down PCs where you don't want to install software. |
+| [**`Max.Ip.Finder.Setup.exe`**](https://github.com/maheshmaximusmax/Max-Ip-Finder/releases/tag/v1.1.0) | **~8–9 MB** | **Recommended Inno Setup 6 installer.** Modern HiDPI wizard with license page, **Just me** or **All users** mode, Start Menu & Desktop shortcuts, clean upgrade-in-place, running-app detection, full Windows *Installed apps* metadata, and rollback-safe uninstaller. |
+| [**`Max.Ip.Finder.Portable.exe`**](https://github.com/maheshmaximusmax/Max-Ip-Finder/releases/tag/v1.1.0) | **~8–9 MB** | **No-install single EXE.** Just copy onto any Windows laptop or USB drive and double-click. Ideal for field service technicians or locked-down PCs. |
 
 ### macOS (macOS 11 Big Sur or newer)
 
 | Software File | Size | Description & Best For |
 | --- | --- | --- |
-| [**`Max-Ip-Finder-macOS-arm64.dmg`**](https://github.com/maheshmaximusmax/Max-Ip-Finder/releases/tag/v1.0.0) | **~10.88 MB** | **Apple Silicon Macs** — MacBook Air/Pro, iMac, Mac mini, Mac Studio with **M1, M2, M3, or M4** chips. Drag `Max Ip Finder.app` into **Applications**. |
-| [**`Max-Ip-Finder-macOS-x86_64.dmg`**](https://github.com/maheshmaximusmax/Max-Ip-Finder/releases/tag/v1.0.0) | **~11.25 MB** | **Intel Macs** — older MacBook / iMac / Mac mini models with Intel processors. Drag `Max Ip Finder.app` into **Applications**. |
+| [**`Max-Ip-Finder-macOS-arm64.dmg`**](https://github.com/maheshmaximusmax/Max-Ip-Finder/releases/tag/v1.1.0) | **~11 MB** | **Apple Silicon Macs** — MacBook Air/Pro, iMac, Mac mini, Mac Studio with **M1, M2, M3, or M4** chips. Drag `Max Ip Finder.app` into **Applications**. |
+| [**`Max-Ip-Finder-macOS-x86_64.dmg`**](https://github.com/maheshmaximusmax/Max-Ip-Finder/releases/tag/v1.1.0) | **~11 MB** | **Intel Macs** — older MacBook / iMac / Mac mini models with Intel processors. Drag `Max Ip Finder.app` into **Applications**. |
 
 ### Android (Android 8.0 or newer — Wi-Fi & USB-C Ethernet)
 
 | Software File | Description & Best For |
 | --- | --- |
-| [**`Max-Ip-Finder-Android.apk`**](https://github.com/maheshmaximusmax/Max-Ip-Finder/releases/tag/v1.0.0) | **Lightweight Android phone / tablet app.** Works on Wi-Fi and USB-C → RJ45 Ethernet adapters (no root needed). Same-subnet scan (ICMP + slot-safe `RST` TCP sweep), EtherNet/IP, Mitsubishi SLMP, Beckhoff ADS, 29-port check, persistent notes, Share Sheet CSV/JSON export, and Factory Default IPs. |
+| [**`Max-Ip-Finder-Android.apk`**](https://github.com/maheshmaximusmax/Max-Ip-Finder/releases/tag/v1.1.0) | **Lightweight Android phone / tablet app.** Works on Wi-Fi and USB-C → RJ45 Ethernet adapters (no root needed). Same-subnet scan, EtherNet/IP, Mitsubishi SLMP, Beckhoff ADS, port check, persistent notes, Share Sheet CSV/JSON export, and Factory Default IPs. |
 
 > **Android OS note:** Unrooted phones cannot send raw Layer 2 frames, so **PROFINET DCP** (no-IP PLCs) and **cross-subnet ARP sweeps** require Windows or macOS. Android 11+ also restricts `/proc/net/arp`, so MAC addresses appear only when reported by the device protocol or older/rooted Android.
 
@@ -120,7 +120,14 @@ All 4 builds are available on [**Releases → v1.0.0**](https://github.com/mahes
 Click any row to open the **Device Inspector** drawer on the right:
 
 - **Copy IP / Copy MAC:** Hover any row or use the top buttons inside the drawer.
-- **Verify Ports:** Probes **29 industrial & management TCP ports** plus ping/RTT latency safely (closes sockets with **`RST`** immediately so live PLC connection slots are never held open). Use **Verify All** in the toolbar to check all listed devices (click **Stop** anytime).
+- **Verify Ports:** Probes **36 industrial, camera, IoT & management TCP ports** plus ping/RTT latency safely (closes sockets with **`RST`** immediately so live PLC connection slots are never held open) and grabs HTTP `<title>` / `Server:` and SSH banners. Use **Verify All** in the toolbar to check all listed devices (click **Stop** anytime).
+- **Rich Automatic Device Details (v1.1.0):** Right after each scan, Max Ip Finder automatically enriches discovered hosts with:
+  - **Gateway & DNS role badges**
+  - **Reverse DNS hostname**, **NetBIOS name & workgroup**, and **mDNS `.local` hostname**
+  - **UPnP / SSDP friendly name, manufacturer, model & serial** (routers, NAS, printers, cameras)
+  - **HTTP `<title>` & `Server:` header** + **SSH banner**
+  - **IPv4 TTL → OS / stack hint** (`Linux / macOS / Android / RTOS`, `Windows`, `Router / Switch / Embedded`)
+  - **Clear MAC scope labels** (`Universal (Hardware)` vs `Private / Randomized (iOS / Android / Win)`)
 - **Open Web UI:** When port `80` or `443` responds, click **Open Web UI ↗** to launch the device's built-in web page.
 - **Set Your Laptop's IP to Connect:** Copy the auto-generated command right from the drawer:
   - **Windows:** Choose **`CMD (netsh)`** or **`PowerShell`**, run as Admin to assign a static IP on the device's subnet, and use the **Restore DHCP** command below it when finished.
@@ -173,9 +180,25 @@ Click any row to open the **Device Inspector** drawer on the right:
 | **Beckhoff TwinCAT ADS Discovery** | UDP `48899` | Beckhoff CX / TwinCAT IPC controllers (returns **AMS Net ID**) |
 | **PROFINET DCP Identify All** *(L2)* | `0x8892` | Siemens (S7-1200/1500, SINAMICS, SCALANCE), Phoenix Contact, Festo, WAGO, SEW-Eurodrive, Lenze, ABB, Danfoss — even with **no IP assigned** |
 | **LLDP & DHCP/BOOTP Passive** *(L2)* | `0x88CC` / UDP `67,68` | Managed switches, HMIs, PLCs & drives announcing hostnames and IPs |
-| **29-Port Safe TCP Check** | `RST` close | S7 (`102`), Modbus/TCP (`502`), MELSOFT (`5562`), SLMP (`5007`), EtherNet/IP (`44818`), OPC UA (`4840`), ADS (`48898`), Omron FINS (`9600`), FANUC FOCAS (`8193`), GE SRTP (`18245`), PCWorx (`1962`), CODESYS (`1217`/`2455`), Yokogawa (`12289`), DNP3 (`20000`), IEC-104 (`2404`), BACnet (`47808`), HTTP/HTTPS, SSH, Telnet, FTP, VNC, RDP |
+| **36-Port Safe TCP Check** | `RST` close | S7 (`102`), Modbus/TCP (`502`), MELSOFT (`5562`), SLMP (`5007`), EtherNet/IP (`44818`), OPC UA (`4840`), ADS (`48898`), Omron FINS (`9600`), FANUC FOCAS (`8193`), GE SRTP (`18245`), PCWorx (`1962`), CODESYS (`1217`/`2455`), Yokogawa (`12289`), DNP3 (`20000`), IEC-104 (`2404`), BACnet (`47808`), DNS (`53`), RTSP (`554`), MQTT (`1883`), WSDAPI (`5357`), HTTP-Alt (`8080`), HTTPS-Alt (`8443`), JetDirect (`9100`), HTTP/HTTPS, SSH, Telnet, FTP, VNC, RDP |
 
-Includes **75 verified vendor MAC OUI prefixes** and a searchable **20-brand factory default IP table** (`F1`).
+Includes **136 verified IEEE vendor MAC OUI prefixes** (industrial + routers, cameras, SBCs, and IT hardware) and a searchable **20-brand factory default IP table** (`F1`).
+
+---
+
+## 🔏 Code Signing & Certification
+
+Max Ip Finder's release pipeline supports **real, publicly trusted code signing** out of the box and publishes **`SHA256SUMS.txt`** on every release for integrity verification.
+
+> **Important:** Open-source builds compiled without a paid Certificate Authority (CA) certificate are **unsigned** and may show a one-time SmartScreen / Gatekeeper prompt on another computer. Self-signed certificates do **not** remove SmartScreen warnings on other laptops.
+
+To enable certified, trusted releases automatically in GitHub Actions (**Settings → Secrets and variables → Actions**):
+
+| Platform | Required GitHub Secrets | Trusted Provider Examples |
+| --- | --- | --- |
+| **Windows (Authenticode)** | `WINDOWS_CERT_PFX_BASE64`, `WINDOWS_CERT_PASSWORD` | Certum Open Source Code Signing, SSL.com, DigiCert, Sectigo, Azure Trusted Signing |
+| **macOS (Developer ID + Notarization)** | `APPLE_SIGN_IDENTITY`, `APPLE_ID`, `APPLE_TEAM_ID`, `APPLE_APP_PASSWORD` | Apple Developer Program |
+| **Android (Release Keystore)** | `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` | Your own `.jks` keystore |
 
 ---
 
@@ -215,8 +238,8 @@ Includes **75 verified vendor MAC OUI prefixes** and a searchable **20-brand fac
 # Verify bundled UI, WebView imports, APIs, and exports
 .\Max` Ip` Finder.exe --self-test
 
-# Silent install on Windows (IT / fleet deployment)
-.\Max.Ip.Finder.Setup.exe /S /DIR="C:\Tools\Max Ip Finder"
+# Silent install on Windows (Inno Setup 6 official release)
+.\Max.Ip.Finder.Setup.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR="C:\Tools\Max Ip Finder"
 ```
 
 ### Custom Vendor MAC OUIs & User Data

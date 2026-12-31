@@ -9,6 +9,7 @@ binaries = []
 hiddenimports = [
     'psutil',
     'engine',
+    'engine.enrich',
     'engine.npcap_layer',
     'engine.net_adapters',
     'engine.oui_db',

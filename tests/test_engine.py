@@ -15,9 +15,22 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from engine import APP_NAME, APP_VERSION  # noqa: E402
+from engine.enrich import (  # noqa: E402
+    _decode_dns_name,
+    _encode_dns_name,
+    _is_safe_lan_ip,
+    build_netbios_nbstat_query,
+    classify_ttl,
+    parse_dns_ptr_response,
+    parse_http_response_meta,
+    parse_mdns_response,
+    parse_netbios_nbstat_response,
+    parse_ssdp_headers,
+    parse_upnp_description_xml,
+)
 from engine.net_adapters import _norm_mac, analyze_subnet_relation, list_adapters, read_posix_arp_table  # noqa: E402
 from engine.npcap_layer import list_npcap_devices, npcap_status  # noqa: E402
-from engine.oui_db import infer_category, lookup_mac_vendor, port_label  # noqa: E402
+from engine.oui_db import classify_mac_type, infer_category, lookup_mac_vendor, port_label  # noqa: E402
 from engine.protocols import (  # noqa: E402
     build_arp_request,
     build_beckhoff_ads_discovery_payload,
@@ -205,10 +218,12 @@ class TestScannerAndSubnets(unittest.TestCase):
         with mock.patch("engine.scanner.IS_WINDOWS", True), \
              mock.patch.object(ctrl, "_find_adapter", return_value=(fake_adapter, [fake_adapter])), \
              mock.patch("engine.scanner.send_arp_probe", return_value=("94:A4:B5:99:88:77", 1.8)), \
+             mock.patch("engine.scanner.get_network_context", return_value={"gateways": [], "dns_servers": []}), \
+             mock.patch("engine.scanner.enrich_device_quick", return_value={}), \
              mock.patch("engine.scanner.socket.socket") as mock_sock:
             mock_sock.return_value.connect.side_effect = OSError("closed")
             res = ctrl.verify_device("IP:192.168.31.50", "WiFi")
-        self.assertTrue(res["ok"])
+        self.assertTrue(res["ok"], res.get("error"))
         devs = ctrl.get_state()["devices"]
         self.assertEqual(len(devs), 1)
         self.assertEqual(devs[0]["key"], "94:A4:B5:99:88:77")
@@ -223,10 +238,12 @@ class TestScannerAndSubnets(unittest.TestCase):
              mock.patch.object(ctrl, "_find_adapter", return_value=(fake_adapter, [fake_adapter])), \
              mock.patch("engine.scanner.ping_once_posix", return_value=2.4), \
              mock.patch("engine.scanner.read_posix_arp_table", return_value={"192.168.31.50": "94:A4:B5:99:88:77"}), \
+             mock.patch("engine.scanner.get_network_context", return_value={"gateways": [], "dns_servers": []}), \
+             mock.patch("engine.scanner.enrich_device_quick", return_value={}), \
              mock.patch("engine.scanner.socket.socket") as mock_sock:
             mock_sock.return_value.connect.side_effect = OSError("closed")
             res = ctrl.verify_device("IP:192.168.31.50", "en5")
-        self.assertTrue(res["ok"])
+        self.assertTrue(res["ok"], res.get("error"))
         devs = ctrl.get_state()["devices"]
         self.assertEqual(len(devs), 1)
         self.assertEqual(devs[0]["key"], "94:A4:B5:99:88:77")
@@ -263,7 +280,131 @@ class TestScannerAndSubnets(unittest.TestCase):
         self.assertIn("restricted", st)
         self.assertGreaterEqual(len(adapters), 1)
         self.assertEqual(APP_NAME, "Max Ip Finder")
-        self.assertEqual(APP_VERSION, "1.0.0")
+        self.assertEqual(APP_VERSION, "1.1.0")
+
+
+class TestEnrichmentAndDetails(unittest.TestCase):
+    def test_ttl_and_mac_scope_and_verified_ouis(self) -> None:
+        self.assertEqual(classify_ttl(64), "Linux / macOS / Android / RTOS")
+        self.assertEqual(classify_ttl(128), "Windows")
+        self.assertEqual(classify_ttl(255), "Router / Switch / Embedded")
+        self.assertEqual(classify_ttl(None), "")
+        self.assertEqual(classify_mac_type("04:68:74:8C:C3:01"), "Universal (Hardware)")
+        self.assertEqual(classify_mac_type("3E:6D:F7:D8:56:B9"), "Private / Randomized (iOS / Android / Win)")
+        self.assertEqual(classify_mac_type("01:00:5E:00:00:01"), "Multicast")
+        v, c, known = lookup_mac_vendor("04:68:74:8C:C3:01")
+        self.assertEqual((v, c, known), ("Cloud Network Technology", "Network", True))
+        v_priv, _, known_priv = lookup_mac_vendor("3E:6D:F7:D8:56:B9")
+        self.assertEqual(v_priv, "Randomized / Private MAC")
+        self.assertFalse(known_priv)
+
+    def test_safe_lan_ip_guard(self) -> None:
+        self.assertTrue(_is_safe_lan_ip("192.168.31.1"))
+        self.assertTrue(_is_safe_lan_ip("10.0.0.5"))
+        self.assertTrue(_is_safe_lan_ip("169.254.12.34"))
+        self.assertFalse(_is_safe_lan_ip("8.8.8.8"))
+        self.assertFalse(_is_safe_lan_ip("127.0.0.1"))
+        self.assertFalse(_is_safe_lan_ip("224.0.0.251"))
+
+    def test_dns_ptr_and_loop_guard(self) -> None:
+        qname = _encode_dns_name("1.31.168.192.in-addr.arpa")
+        rdata = _encode_dns_name("router.lan")
+        pkt = (
+            struct.pack("!HHHHHH", 0x1234, 0x8180, 1, 1, 0, 0)
+            + qname + struct.pack("!HH", 12, 1)
+            + b"\xC0\x0C" + struct.pack("!HHIH", 12, 1, 60, len(rdata)) + rdata
+        )
+        self.assertEqual(parse_dns_ptr_response(pkt), "router.lan")
+        # Malicious self-referencing pointer must terminate cleanly
+        loop_pkt = struct.pack("!HHHHHH", 0, 0x8180, 1, 1, 0, 0) + b"\xC0\x0C"
+        self.assertEqual(_decode_dns_name(loop_pkt, 12)[0], "")
+
+    def test_netbios_nbstat_query_and_response(self) -> None:
+        q = build_netbios_nbstat_query()
+        self.assertGreaterEqual(len(q), 50)
+        entry1 = b"PLANT-PC01     " + bytes([0x00]) + struct.pack("!H", 0x0400)
+        entry2 = b"WORKGROUP      " + bytes([0x00]) + struct.pack("!H", 0x8400)
+        rdata = bytes([2]) + entry1 + entry2
+        resp = (
+            struct.pack("!HHHHHH", 0x4D58, 0x8400, 1, 1, 0, 0)
+            + q[12:]
+            + b"\xC0\x0C" + struct.pack("!HHIH", 0x0021, 1, 0, len(rdata)) + rdata
+        )
+        parsed = parse_netbios_nbstat_response(resp)
+        self.assertEqual(parsed, {"hostname": "PLANT-PC01", "workgroup": "WORKGROUP"})
+        self.assertEqual(parse_netbios_nbstat_response(b"short"), {})
+
+    def test_mdns_ssdp_upnp_and_http_parsers(self) -> None:
+        a_name = _encode_dns_name("macbook-pro.local")
+        txt_str = b"model=Mac15,3"
+        txt_bytes = bytes([len(txt_str)]) + txt_str
+        txt_rr_name = b"\xC0\x0C"
+        mdns_pkt = (
+            struct.pack("!HHHHHH", 0, 0x8400, 0, 2, 0, 0)
+            + a_name + struct.pack("!HHIH", 1, 1, 120, 4) + socket.inet_aton("192.168.31.20")
+            + txt_rr_name + struct.pack("!HHIH", 16, 1, 120, len(txt_bytes)) + txt_bytes
+        )
+        mdns = parse_mdns_response(mdns_pkt)
+        self.assertEqual(mdns["hostname"], "macbook-pro.local")
+        self.assertEqual(mdns["ips"], ["192.168.31.20"])
+        self.assertEqual(mdns["txt"]["model"], "Mac15,3")
+
+        ssdp = parse_ssdp_headers(
+            "HTTP/1.1 200 OK\r\n"
+            "LOCATION: http://192.168.31.1:5000/desc.xml\r\n"
+            "SERVER: Linux/4.4 UPnP/1.1 MiWiFi/1.0\r\n\r\n"
+        )
+        self.assertEqual(ssdp["location"], "http://192.168.31.1:5000/desc.xml")
+        upnp = parse_upnp_description_xml(
+            "<root><device><friendlyName>Xiaomi Router AX3000</friendlyName>"
+            "<manufacturer>Xiaomi</manufacturer><modelName>RA80</modelName>"
+            "<serialNumber>SN12345</serialNumber></device></root>"
+        )
+        self.assertEqual(upnp["friendly_name"], "Xiaomi Router AX3000")
+        self.assertEqual(upnp["manufacturer"], "Xiaomi")
+        self.assertEqual(upnp["model_name"], "RA80")
+        self.assertEqual(upnp["serial"], "SN12345")
+
+        http_meta = parse_http_response_meta(
+            b"HTTP/1.1 200 OK\r\nServer: nginx/1.24\r\nContent-Type: text/html\r\n\r\n"
+            b"<html><head><title>  MiWiFi   Router </title></head></html>"
+        )
+        self.assertEqual(http_meta["server_banner"], "nginx/1.24")
+        self.assertEqual(http_meta["http_title"], "MiWiFi Router")
+
+    def test_parse_frame_captures_ipv4_ttl(self) -> None:
+        src_mac = mac_to_bytes("04:68:74:8C:C3:01")
+        our_mac = mac_to_bytes("80:32:53:D3:92:3A")
+        eth = our_mac + src_mac + struct.pack("!H", 0x0800)
+        icmp = struct.pack("!BBHHH", 0, 0, 0, 1, 1) + b"TEST"
+        ip_hdr = struct.pack(
+            "!BBHHHBBH4s4s", 0x45, 0, 20 + len(icmp), 1, 0, 64, 1, 0,
+            socket.inet_aton("192.168.31.1"), socket.inet_aton("192.168.31.100"),
+        )
+        parsed = parse_frame(eth + ip_hdr + icmp, our_mac)
+        self.assertIsNotNone(parsed)
+        self.assertEqual(parsed["kind"], "icmp")
+        self.assertEqual(parsed["ttl"], 64)
+
+    def test_enrich_discovered_populates_gateway_dns_and_banners(self) -> None:
+        ctrl = ScanController(notes_enabled=False)
+        fake_adapter = {"id": "WiFi", "name": "WiFi", "ip": "192.168.31.100", "cidr": "192.168.31.0/24", "is_up": True}
+        ctrl._upsert_device("04:68:74:8C:C3:01", "192.168.31.1", "ARP Reply", None, fake_adapter, [fake_adapter])
+        with mock.patch("engine.scanner.get_network_context", return_value={"gateways": ["192.168.31.1"], "dns_servers": ["192.168.31.1"]}), \
+             mock.patch("engine.scanner.discover_ssdp_upnp", return_value={"192.168.31.1": {"friendly_name": "Main Router", "manufacturer": "Xiaomi", "model_name": "AX3000"}}), \
+             mock.patch("engine.scanner.discover_mdns_hosts", return_value={}), \
+             mock.patch("engine.scanner.enrich_device_quick", return_value={"hostname": "router.lan", "http_title": "MiWiFi Login", "server_banner": "nginx", "ping_ms": 1.1, "ttl": 64, "os_hint": "Linux / macOS / Android / RTOS", "discovered_ports": [80]}):
+            ctrl._enrich_discovered(fake_adapter, [fake_adapter])
+        dev = ctrl.get_state()["devices"][0]
+        self.assertEqual(dev["roles"], ["Gateway", "DNS"])
+        self.assertEqual(dev["friendly_name"], "Main Router")
+        self.assertEqual(dev["model_name"], "AX3000")
+        self.assertEqual(dev["hostname"], "router.lan")
+        self.assertEqual(dev["http_title"], "MiWiFi Login")
+        self.assertEqual(dev["server_banner"], "nginx")
+        self.assertEqual(dev["ttl"], 64)
+        self.assertEqual(dev["ping_ms"], 1.1)
+        self.assertIn(80, dev["open_ports"])
 
 
 if __name__ == "__main__":

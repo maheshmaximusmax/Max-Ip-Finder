@@ -8,6 +8,7 @@ datas = [
 hiddenimports = [
     'psutil',
     'engine',
+    'engine.enrich',
     'engine.npcap_layer',
     'engine.net_adapters',
     'engine.oui_db',
@@ -100,12 +101,12 @@ app = BUNDLE(
     name='Max Ip Finder.app',
     icon='assets/max_ip_finder.icns',
     bundle_identifier='com.maxengineering.maxipfinder',
-    version='1.0.0',
+    version='1.1.0',
     info_plist={
         'CFBundleName': 'Max Ip Finder',
         'CFBundleDisplayName': 'Max Ip Finder',
-        'CFBundleShortVersionString': '1.0.0',
-        'CFBundleVersion': '1.0.0',
+        'CFBundleShortVersionString': '1.1.0',
+        'CFBundleVersion': '1.1.0',
         'NSHighResolutionCapable': True,
         'LSMinimumSystemVersion': '11.0',
         'NSLocalNetworkUsageDescription': (

@@ -144,6 +144,69 @@ INDUSTRIAL_OUIS: dict[str, tuple[str, str]] = {
     # Advantech
     "00:D0:C9": ("Advantech", "I/O"),
     "74:FE:48": ("Advantech", "I/O"),
+
+    # Routers, Switches, Wi-Fi, Cameras, SBCs & IT Hardware (verified IEEE MA-L prefixes)
+    "04:68:74": ("Cloud Network Technology", "Network"),
+    "00:9E:C8": ("Xiaomi", "Network"),
+    "00:C3:0A": ("Xiaomi", "Network"),
+    "00:EC:0A": ("Xiaomi", "Network"),
+    "04:10:6B": ("Xiaomi", "Network"),
+    "28:6C:07": ("Xiaomi", "Network"),
+    "CC:EB:5E": ("Xiaomi", "Network"),
+    "00:31:92": ("TP-Link", "Network"),
+    "00:1D:0F": ("TP-Link", "Network"),
+    "64:70:02": ("TP-Link", "Network"),
+    "00:0C:42": ("MikroTik", "Network"),
+    "08:55:31": ("MikroTik", "Network"),
+    "18:FD:74": ("MikroTik", "Network"),
+    "24:D9:76": ("MikroTik", "Network"),
+    "64:D1:54": ("MikroTik", "Network"),
+    "E4:8D:8C": ("MikroTik", "Network"),
+    "00:15:6D": ("Ubiquiti", "Network"),
+    "00:27:22": ("Ubiquiti", "Network"),
+    "04:18:D6": ("Ubiquiti", "Network"),
+    "60:22:32": ("Ubiquiti", "Network"),
+    "68:72:51": ("Ubiquiti", "Network"),
+    "94:2A:6F": ("Ubiquiti", "Network"),
+    "00:00:0C": ("Cisco", "Network"),
+    "40:06:D5": ("Cisco", "Network"),
+    "00:04:0F": ("ASUS", "Network"),
+    "00:0C:6E": ("ASUS", "Network"),
+    "00:17:31": ("ASUS", "Network"),
+    "00:09:5B": ("Netgear", "Network"),
+    "00:14:6C": ("Netgear", "Network"),
+    "00:1E:2A": ("Netgear", "Network"),
+    "E0:46:EE": ("Netgear", "Network"),
+    "00:05:5D": ("D-Link", "Network"),
+    "00:0D:88": ("D-Link", "Network"),
+    "00:13:46": ("D-Link", "Network"),
+    "BC:22:28": ("D-Link", "Network"),
+    "D8:3A:DD": ("Raspberry Pi", "Device"),
+    "B8:27:EB": ("Raspberry Pi", "Device"),
+    "D4:8A:FC": ("Espressif", "I/O"),
+    "E4:65:B8": ("Espressif", "I/O"),
+    "18:80:25": ("Hikvision", "Vision"),
+    "54:8C:81": ("Hikvision", "Vision"),
+    "24:48:45": ("Hikvision", "Vision"),
+    "BC:AD:28": ("Hikvision", "Vision"),
+    "0C:75:D2": ("Hikvision", "Vision"),
+    "74:C9:29": ("Dahua", "Vision"),
+    "B8:A4:4F": ("Axis Communications", "Vision"),
+    "00:1E:C2": ("Apple", "Device"),
+    "A4:FC:14": ("Apple", "Device"),
+    "A8:1A:F1": ("Apple", "Device"),
+    "CC:08:FA": ("Apple", "Device"),
+    "90:9B:6F": ("Apple", "Device"),
+    "74:73:B4": ("Apple", "Device"),
+    "B4:40:A4": ("Apple", "Device"),
+    "48:B8:A3": ("Apple", "Device"),
+    "F4:DB:E3": ("Apple", "Device"),
+    "00:13:02": ("Intel", "Device"),
+    "E4:C7:67": ("Intel", "Device"),
+    "E0:D4:E8": ("Intel", "Device"),
+    "3C:D9:2B": ("HP", "Device"),
+    "9C:8E:99": ("HP", "Device"),
+    "64:4E:D7": ("HP", "Device"),
 }
 
 SHARED_IEEE_BLOCKS: dict[str, str] = {
@@ -264,6 +327,13 @@ INDUSTRIAL_TCP_PORTS: list[tuple[int, str, str]] = [
     (34964, "PROFINET CM", "PLC"),
     (80, "HTTP Web", "Device"),
     (443, "HTTPS Web", "Device"),
+    (8080, "HTTP-Alt", "Device"),
+    (8443, "HTTPS-Alt", "Device"),
+    (53, "DNS", "Network"),
+    (554, "RTSP Camera", "Vision"),
+    (1883, "MQTT IoT", "I/O"),
+    (5357, "WSDAPI (Win)", "Device"),
+    (9100, "JetDirect Printer", "Device"),
     (21, "FTP", "Device"),
     (23, "Telnet", "Device"),
     (22, "SSH", "Device"),
@@ -346,8 +416,27 @@ def reload_custom_ouis() -> int:
     return len(_CUSTOM_OUIS)
 
 
+def classify_mac_type(mac: str) -> str:
+    """Return human-readable IEEE MAC address scope label."""
+    if not mac:
+        return "Unknown"
+    norm = mac.upper().replace("-", ":")
+    parts = norm.split(":")
+    if len(parts) < 1 or len(parts[0]) != 2:
+        return "Unknown"
+    try:
+        first_byte = int(parts[0], 16)
+    except ValueError:
+        return "Unknown"
+    if first_byte & 0x01:
+        return "Multicast"
+    if first_byte & 0x02:
+        return "Private / Randomized (iOS / Android / Win)"
+    return "Universal (Hardware)"
+
+
 def lookup_mac_vendor(mac: str) -> tuple[str, str, bool]:
-    """Return (vendor_name, category, is_known_industrial)."""
+    """Return (vendor_name, category, is_known_oui)."""
     if not mac:
         return ("Unknown", "Device", False)
     norm = mac.upper().replace("-", ":")
@@ -368,7 +457,7 @@ def lookup_mac_vendor(mac: str) -> tuple[str, str, bool]:
     try:
         first_byte = int(parts[0], 16)
         if first_byte & 0x02:
-            return ("Locally Administered / Virtual", "Device", False)
+            return ("Randomized / Private MAC", "Device", False)
     except ValueError:
         pass
     return ("Unknown Vendor", "Device", False)

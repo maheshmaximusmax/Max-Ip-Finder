@@ -408,6 +408,7 @@ def parse_frame(frame: bytes, our_mac: bytes) -> dict[str, Any] | None:
             return None
         if total_len >= ihl:
             payload = payload[:min(len(payload), total_len)]
+        ip_ttl = payload[8]
         proto = payload[9]
         src_ip = socket.inet_ntoa(payload[12:16])
         dst_ip = socket.inet_ntoa(payload[16:20])
@@ -418,6 +419,7 @@ def parse_frame(frame: bytes, our_mac: bytes) -> dict[str, Any] | None:
                 "kind": "icmp",
                 "mac": src_mac,
                 "ip": src_ip if src_ip != "0.0.0.0" else "",
+                "ttl": ip_ttl,
                 "icmp_type": l4[0],
                 "icmp_code": l4[1],
                 "source": "ICMP",
@@ -432,6 +434,7 @@ def parse_frame(frame: bytes, our_mac: bytes) -> dict[str, Any] | None:
                 "kind": "tcp",
                 "mac": src_mac,
                 "ip": src_ip if src_ip != "0.0.0.0" else "",
+                "ttl": ip_ttl,
                 "src_port": sp,
                 "dst_port": dp,
                 "seq": seq_num,
@@ -449,21 +452,22 @@ def parse_frame(frame: bytes, our_mac: bytes) -> dict[str, Any] | None:
                 if enip:
                     if not enip.get("ip") and src_ip != "0.0.0.0":
                         enip["ip"] = src_ip
-                    return {"kind": "enip", "mac": src_mac, "source": "EtherNet/IP", **enip}
+                    return {"kind": "enip", "mac": src_mac, "ttl": ip_ttl, "source": "EtherNet/IP", **enip}
             if sp == 48899 or dp == 48899:
                 ads = parse_beckhoff_ads(udp_data)
                 if ads:
-                    return {"kind": "ads", "mac": src_mac, "ip": src_ip, "source": "Beckhoff ADS", **ads}
+                    return {"kind": "ads", "mac": src_mac, "ip": src_ip, "ttl": ip_ttl, "source": "Beckhoff ADS", **ads}
             if sp in (45237, 45238, 5006, 5560, 5007):
                 slmp = parse_slmp_response(udp_data)
                 if slmp:
-                    return {"kind": "slmp", "mac": src_mac, "ip": src_ip, "source": "Mitsubishi SLMP", **slmp}
+                    return {"kind": "slmp", "mac": src_mac, "ip": src_ip, "ttl": ip_ttl, "source": "Mitsubishi SLMP", **slmp}
             if sp in (67, 68) or dp in (67, 68):
                 dhcp = parse_dhcp_hostname(udp_data)
                 return {
                     "kind": "dhcp",
                     "mac": src_mac,
                     "ip": dhcp.get("ip") or (src_ip if src_ip != "0.0.0.0" else ""),
+                    "ttl": ip_ttl,
                     "station_name": dhcp.get("station_name", ""),
                     "device_type": dhcp.get("device_type", ""),
                     "source": "DHCP/BOOTP",
@@ -474,12 +478,13 @@ def parse_frame(frame: bytes, our_mac: bytes) -> dict[str, Any] | None:
                     "mac": src_mac,
                     "ip": src_ip,
                     "dst_ip": dst_ip,
+                    "ttl": ip_ttl,
                     "src_port": sp,
                     "dst_port": dp,
                     "source": f"UDP/{sp}",
                 }
 
         if src_ip not in ("0.0.0.0", "255.255.255.255"):
-            return {"kind": "ipv4", "mac": src_mac, "ip": src_ip, "source": "Passive IPv4"}
+            return {"kind": "ipv4", "mac": src_mac, "ip": src_ip, "ttl": ip_ttl, "source": "Passive IPv4"}
 
     return None

@@ -34,8 +34,14 @@ if [ ! -d "$APP_PATH" ]; then
     exit 1
 fi
 
-echo "[3/5] Ad-hoc code signing .app bundle..."
-codesign --force --deep --sign - "$APP_PATH"
+if [ -n "${APPLE_SIGN_IDENTITY:-}" ]; then
+    echo "[3/5] Signing .app bundle with Apple Developer ID ($APPLE_SIGN_IDENTITY)..."
+    codesign --force --deep --options runtime --timestamp --sign "$APPLE_SIGN_IDENTITY" "$APP_PATH"
+    codesign --verify --deep --strict --verbose=2 "$APP_PATH"
+else
+    echo "[3/5] Ad-hoc code signing .app bundle (set APPLE_SIGN_IDENTITY for Gatekeeper-trusted builds)..."
+    codesign --force --deep --sign - "$APP_PATH"
+fi
 
 echo "[4/5] Running self-test inside bundled .app..."
 ST_OUT="$ROOT/build/selftest_mac.json"
@@ -54,6 +60,21 @@ ln -s /Applications "$DMG_STAGE/Applications"
 DMG_OUT="$ROOT/release/Max-Ip-Finder-macOS-${DMG_ARCH}.dmg"
 rm -f "$DMG_OUT"
 hdiutil create -volname "Max Ip Finder" -srcfolder "$DMG_STAGE" -ov -format UDZO "$DMG_OUT"
+
+if [ -n "${APPLE_SIGN_IDENTITY:-}" ]; then
+    codesign --force --timestamp --sign "$APPLE_SIGN_IDENTITY" "$DMG_OUT"
+fi
+
+if [ -n "${APPLE_ID:-}" ] && [ -n "${APPLE_TEAM_ID:-}" ] && [ -n "${APPLE_APP_PASSWORD:-}" ]; then
+    echo "Submitting DMG for Apple notarization..."
+    xcrun notarytool submit "$DMG_OUT" \
+        --apple-id "$APPLE_ID" \
+        --team-id "$APPLE_TEAM_ID" \
+        --password "$APPLE_APP_PASSWORD" \
+        --wait
+    xcrun stapler staple "$DMG_OUT"
+    echo "Apple notarization & stapling complete."
+fi
 
 echo "Done!"
 ls -lh "$DMG_OUT"

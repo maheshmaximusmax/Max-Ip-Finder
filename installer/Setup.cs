@@ -15,15 +15,15 @@ using Microsoft.Win32;
 [assembly: AssemblyCompany("Max Engineering Tools")]
 [assembly: AssemblyProduct("Max Ip Finder")]
 [assembly: AssemblyCopyright("Copyright (c) 2026 Max Engineering Tools")]
-[assembly: AssemblyVersion("1.0.0.0")]
-[assembly: AssemblyFileVersion("1.0.0.0")]
+[assembly: AssemblyVersion("1.1.0.0")]
+[assembly: AssemblyFileVersion("1.1.0.0")]
 
 namespace MaxIpFinderSetup
 {
     static class Program
     {
         public const string AppName = "Max Ip Finder";
-        public const string AppVersion = "1.0.0";
+        public const string AppVersion = "1.1.0";
         public const string Publisher = "Max Engineering Tools";
         public const string UninstallRegKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\MaxIpFinder";
         public const string AppExeName = "Max Ip Finder.exe";
@@ -234,6 +234,12 @@ namespace MaxIpFinderSetup
                     key.SetValue("Publisher", Program.Publisher, RegistryValueKind.String);
                     key.SetValue("DisplayIcon", exePath + ",0", RegistryValueKind.String);
                     key.SetValue("InstallLocation", fullTarget, RegistryValueKind.String);
+                    key.SetValue("InstallDate", DateTime.Now.ToString("yyyyMMdd"), RegistryValueKind.String);
+                    key.SetValue("URLInfoAbout", "https://github.com/maheshmaximusmax/Max-Ip-Finder", RegistryValueKind.String);
+                    key.SetValue("HelpLink", "https://github.com/maheshmaximusmax/Max-Ip-Finder/issues", RegistryValueKind.String);
+                    key.SetValue("URLUpdateInfo", "https://github.com/maheshmaximusmax/Max-Ip-Finder/releases/latest", RegistryValueKind.String);
+                    key.SetValue("MajorVersion", 1, RegistryValueKind.DWord);
+                    key.SetValue("MinorVersion", 1, RegistryValueKind.DWord);
                     key.SetValue("UninstallString", "\"" + Path.Combine(fullTarget, Program.UninstallExeName) + "\"", RegistryValueKind.String);
                     key.SetValue("QuietUninstallString", "\"" + Path.Combine(fullTarget, Program.UninstallExeName) + "\" /S", RegistryValueKind.String);
                     key.SetValue("EstimatedSize", sizeKb, RegistryValueKind.DWord);

@@ -9,7 +9,7 @@ on:
       tag:
         description: 'Release tag to attach built binaries to'
         required: true
-        default: 'v1.0.0'
+        default: 'v1.1.0'
 
 permissions:
   contents: write
@@ -32,13 +32,27 @@ jobs:
       - name: Run unit tests
         run: python -m unittest discover -s tests -v
 
-      - name: Build Setup and Portable EXEs
+      - name: Verify Inno Setup 6 availability
         shell: powershell
+        run: |
+          $iscc = 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe'
+          if (-not (Test-Path $iscc) -and -not (Get-Command ISCC.exe -ErrorAction SilentlyContinue)) {
+            Write-Host 'Installing Inno Setup 6 via choco...'
+            choco install innosetup -y --no-progress
+          } else {
+            Write-Host 'Inno Setup 6 ready.'
+          }
+
+      - name: Build Setup (Inno Setup 6) and Portable EXEs
+        shell: powershell
+        env:
+          WINDOWS_CERT_PFX_BASE64: ${{ secrets.WINDOWS_CERT_PFX_BASE64 }}
+          WINDOWS_CERT_PASSWORD: ${{ secrets.WINDOWS_CERT_PASSWORD }}
         run: |
           & .\build_all.ps1
           if ($LASTEXITCODE -ne 0) { throw "build_all.ps1 failed with exit code $LASTEXITCODE" }
 
-      - name: Self-test built executables
+      - name: Self-test built executables and verify Inno Setup silent install
         shell: powershell
         run: |
           $p1 = Start-Process -FilePath "dist\Max Ip Finder\Max Ip Finder.exe" -ArgumentList '--self-test --selftest-out "st_onedir.json"' -PassThru -Wait
@@ -48,6 +62,26 @@ jobs:
           $p2 = Start-Process -FilePath "release\Max Ip Finder Portable.exe" -ArgumentList '--self-test --selftest-out "st_portable.json"' -PassThru -Wait
           Get-Content st_portable.json
           if ($p2.ExitCode -ne 0) { throw "portable self-test failed with code $($p2.ExitCode)" }
+
+          Write-Host 'Checking FileVersion metadata on Setup.exe...'
+          $vi = (Get-Item "release\Max Ip Finder Setup.exe").VersionInfo
+          Write-Host "Setup ProductName=$($vi.ProductName) FileVersion=$($vi.FileVersion) Description=$($vi.FileDescription)"
+
+          $sig = Get-AuthenticodeSignature "release\Max Ip Finder Setup.exe"
+          Write-Host "Setup Authenticode Status=$($sig.Status)"
+
+          $tmpInstall = Join-Path $env:RUNNER_TEMP 'maxipfinder_install_test'
+          $p3 = Start-Process -FilePath "release\Max Ip Finder Setup.exe" -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CURRENTUSER /DIR=`"$tmpInstall`"" -PassThru -Wait
+          if ($p3.ExitCode -ne 0) { throw "Silent install failed with code $($p3.ExitCode)" }
+          $installedExe = Join-Path $tmpInstall 'Max Ip Finder.exe'
+          if (-not (Test-Path $installedExe)) { throw "Installed EXE missing at $installedExe" }
+          $p4 = Start-Process -FilePath $installedExe -ArgumentList '--self-test --selftest-out "st_installed.json"' -PassThru -Wait
+          Get-Content st_installed.json
+          if ($p4.ExitCode -ne 0) { throw "Installed EXE self-test failed with code $($p4.ExitCode)" }
+          $uninst = Join-Path $tmpInstall 'uninstall\unins000.exe'
+          if (Test-Path $uninst) {
+            Start-Process -FilePath $uninst -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART" -Wait
+          }
 
       - name: Upload Windows EXEs to GitHub Release
         shell: powershell
@@ -99,6 +133,11 @@ jobs:
         run: python3 -m unittest discover -s tests -v
 
       - name: Build macOS .app and .dmg
+        env:
+          APPLE_SIGN_IDENTITY: ${{ secrets.APPLE_SIGN_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
         run: |
           chmod +x build_mac.sh
           ./build_mac.sh
@@ -152,10 +191,23 @@ jobs:
           fi
 
       - name: Build Android APK
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          gradle -p android --no-daemon assembleDebug
           mkdir -p release
-          cp android/app/build/outputs/apk/debug/app-debug.apk release/Max-Ip-Finder-Android.apk
+          if [ -n "${ANDROID_KEYSTORE_BASE64:-}" ] && [ -n "${ANDROID_KEYSTORE_PASSWORD:-}" ]; then
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            export ANDROID_KEYSTORE_PATH="$RUNNER_TEMP/release.jks"
+            gradle -p android --no-daemon assembleRelease
+            cp android/app/build/outputs/apk/release/app-release.apk release/Max-Ip-Finder-Android.apk
+            rm -f "$RUNNER_TEMP/release.jks"
+          else
+            gradle -p android --no-daemon assembleDebug
+            cp android/app/build/outputs/apk/debug/app-debug.apk release/Max-Ip-Finder-Android.apk
+          fi
           ls -lh release/Max-Ip-Finder-Android.apk
 
       - name: Upload Android APK to GitHub Release
@@ -180,3 +232,19 @@ jobs:
           done
           echo "Failed to upload Android APK after 3 attempts" >&2
           exit 1
+
+  publish-checksums:
+    needs: [build-windows, build-macos, build-android]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Generate and upload SHA256SUMS.txt
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TARGET_TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          mkdir -p sums
+          gh release download "$TARGET_TAG" -D sums --pattern "*.exe" --pattern "*.dmg" --pattern "*.apk"
+          cd sums
+          sha256sum * | sort -k2 > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+          gh release upload "$TARGET_TAG" SHA256SUMS.txt --clobber
