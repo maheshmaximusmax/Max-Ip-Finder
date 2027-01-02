@@ -4,11 +4,13 @@ import android.content.Context
 import android.os.Build
 import org.json.JSONArray
 import org.json.JSONObject
+import java.net.ConnectException
 import java.net.DatagramPacket
 import java.net.DatagramSocket
 import java.net.Inet4Address
 import java.net.InetAddress
 import java.net.InetSocketAddress
+import java.net.NetworkInterface
 import java.net.Socket
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -86,7 +88,7 @@ class ScannerEngine(private val context: Context) {
 
     fun getAppInfoJson(): String = JSONObject().apply {
         put("name", "Max Ip Finder")
-        put("version", "1.0.0")
+        put("version", "1.3.0")
         put("platform", "android")
         put("sdk_int", Build.VERSION.SDK_INT)
         put("model", "${Build.MANUFACTURER} ${Build.MODEL}")
@@ -227,6 +229,13 @@ class ScannerEngine(private val context: Context) {
         val adapter = pickAdapter(adapterId)
             ?: return errJson("No active Wi-Fi or Ethernet interface found. Connect to a network first.")
 
+        if (adapter.ip.isBlank()) {
+            return errJson(
+                "Ethernet adapter '${adapter.name}' has no IPv4 address yet. " +
+                    "Connect to a DHCP router OR set a static IP in Android Settings → Network → Ethernet (e.g. 192.168.1.100 / 255.255.255.0)."
+            )
+        }
+
         val customIps = if (mode == "custom") {
             try {
                 val parsed = OuiDb.parseCustomTargets(customRange, 1024)
@@ -295,9 +304,13 @@ class ScannerEngine(private val context: Context) {
                     val sock = DatagramSocket(null)
                     sock.reuseAddress = true
                     sock.broadcast = true
-                    sock.soTimeout = 60
+                    sock.soTimeout = 50
                     adapter.network?.let { try { it.bindSocket(sock) } catch (_: Exception) {} }
-                    sock.bind(InetSocketAddress(InetAddress.getByName(adapter.ip), 0))
+                    try {
+                        sock.bind(InetSocketAddress(InetAddress.getByName(adapter.ip), 0))
+                    } catch (_: Exception) {
+                        sock.bind(InetSocketAddress(0))
+                    }
                     for (b in bcasts) {
                         try {
                             sock.send(DatagramPacket(pl, pl.size, InetAddress.getByName(b), dport))
@@ -356,13 +369,16 @@ class ScannerEngine(private val context: Context) {
             return
         }
 
-        if (Build.VERSION.SDK_INT >= 30) {
-            noticeMsg = "Same-subnet mode (Android restricts raw Layer 2 & MAC reading without root). Use a USB-C Ethernet adapter or Wi-Fi on the target subnet."
+        if (adapter.isEthernet) {
+            noticeMsg = "USB-C Ethernet (${adapter.name} · ${adapter.ip}/${adapter.prefixLen}): scanning directly on wired link." +
+                (if (adapter.network == null) " Tip: turn Wi-Fi OFF if your PLC link has no internet." else "")
+        } else if (Build.VERSION.SDK_INT >= 30) {
+            noticeMsg = "Same-subnet mode on ${adapter.name} (${adapter.ip}/${adapter.prefixLen})."
         }
 
         phase = "Sending EtherNet/IP, SLMP & ADS discovery..."
         progress = 10.0
-        runUdpDiscoveryRound(adapter, 950L)
+        runUdpDiscoveryRound(adapter, 750L)
         if (stopFlag.get()) return
 
         val targets: List<String> = if (mode == "custom") {
@@ -384,10 +400,12 @@ class ScannerEngine(private val context: Context) {
 
         val total = maxOf(1, targets.size)
         currentTarget = if (targets.isNotEmpty()) "${targets.first().substringBeforeLast('.')}.0/24" else ""
-        phase = "Scanning subnet (0/$total)..."
-        progress = 18.0
+        phase = "Fast scanning ${if (adapter.isEthernet) "Ethernet" else "subnet"} (0/$total)..."
+        progress = 16.0
 
-        val pool = Executors.newFixedThreadPool(48)
+        val nif = try { NetworkInterface.getByName(adapter.name) } catch (_: Exception) { null }
+        val fastPorts = intArrayOf(80, 443, 502, 102, 44818, 5562, 5007, 4840, 22, 8080, 445)
+        val pool = Executors.newFixedThreadPool(64)
         val done = AtomicInteger(0)
         try {
             val futures = targets.map { ip ->
@@ -397,42 +415,61 @@ class ScannerEngine(private val context: Context) {
                     var found = false
                     var rtt: Double? = null
                     var hitPort = 0
+                    var via = ""
 
-                    // 1. Try ICMP/echo reachability bound to the selected interface (fast)
-                    val t0 = System.nanoTime()
-                    try {
-                        val addr = InetAddress.getByName(ip)
-                        val nif = try { java.net.NetworkInterface.getByName(adapter.name) } catch (_: Exception) { null }
-                        if (addr.isReachable(nif, 0, 220)) {
-                            rtt = ((System.nanoTime() - t0) / 100_000L) / 10.0
-                            found = true
-                        }
-                    } catch (_: Exception) {}
-
-                    // 2. If echo blocked/failed, probe key LAN & PLC ports with immediate RST close
-                    if (!found && !stopFlag.get()) {
-                        for (port in OuiDb.FAST_SWEEP_PORTS) {
-                            if (stopFlag.get()) break
-                            val s = Socket()
-                            try {
-                                adapter.network?.let { try { it.bindSocket(s) } catch (_: Exception) {} }
-                                val tp = System.nanoTime()
-                                s.connect(InetSocketAddress(ip, port), 160)
-                                rtt = ((System.nanoTime() - tp) / 100_000L) / 10.0
-                                found = true
-                                hitPort = port
-                                break
-                            } catch (_: Exception) {
-                            } finally {
-                                closeRst(s)
+                    // 1. Fast TCP probe bound explicitly to USB-C Ethernet / Wi-Fi interface:
+                    //    - connect() success -> LIVE with open port
+                    //    - ECONNREFUSED (TCP RST reply!) -> 100% LIVE host even with ports closed!
+                    for (port in fastPorts) {
+                        if (stopFlag.get()) break
+                        val s = Socket()
+                        try {
+                            adapter.network?.let { try { it.bindSocket(s) } catch (_: Exception) {} }
+                            if (adapter.network == null && adapter.ip.isNotEmpty()) {
+                                try { s.bind(InetSocketAddress(InetAddress.getByName(adapter.ip), 0)) } catch (_: Exception) {}
                             }
+                            val tp = System.nanoTime()
+                            s.connect(InetSocketAddress(ip, port), 130)
+                            rtt = ((System.nanoTime() - tp) / 100_000L) / 10.0
+                            found = true
+                            hitPort = port
+                            via = "TCP/$port"
+                            break
+                        } catch (ce: ConnectException) {
+                            val msg = (ce.message ?: "").lowercase()
+                            if (msg.contains("refused") || msg.contains("econnrefused")) {
+                                found = true
+                                via = "TCP RST"
+                                break
+                            }
+                        } catch (_: Exception) {
+                        } finally {
+                            closeRst(s)
+                        }
+                    }
+
+                    // 2. If TCP didn't confirm (e.g. stealth firewall), run interface-bound ICMP ping / isReachable
+                    if (!found && !stopFlag.get()) {
+                        val pingRtt = NetworkHelper.pingOnce(ip, adapter.name, 1)
+                        if (pingRtt != null) {
+                            found = true
+                            rtt = pingRtt
+                            via = "ICMP Ping"
+                        } else {
+                            val t0 = System.nanoTime()
+                            try {
+                                if (InetAddress.getByName(ip).isReachable(nif, 0, 180)) {
+                                    rtt = ((System.nanoTime() - t0) / 100_000L) / 10.0
+                                    found = true
+                                    via = "ICMP Reachable"
+                                }
+                            } catch (_: Exception) {}
                         }
                     }
 
                     if (found) {
                         rxCount.incrementAndGet()
-                        val src = if (hitPort > 0) "TCP/$hitPort" else "ICMP Reachable"
-                        upsertDevice(ip, "", src, null, rtt, adapter)
+                        upsertDevice(ip, "", via.ifEmpty { "LAN Reply" }, null, rtt, adapter)
                         if (hitPort > 0) {
                             synchronized(lock) {
                                 devices.values.firstOrNull { it.ip == ip }?.let { rec ->
@@ -447,8 +484,8 @@ class ScannerEngine(private val context: Context) {
 
                     val c = done.incrementAndGet()
                     if (c % 6 == 0 || c == total) {
-                        phase = "Scanning subnet ($c/$total)"
-                        progress = 18.0 + (78.0 * c / total)
+                        phase = "Scanning ${if (adapter.isEthernet) "Ethernet" else "subnet"} ($c/$total)"
+                        progress = 16.0 + (80.0 * c / total)
                     }
                 }
             }
@@ -460,14 +497,12 @@ class ScannerEngine(private val context: Context) {
             pool.shutdownNow()
         }
 
-        // Best-effort MAC merge (works on Android 8-10 / rooted phones; silently empty on Android 11+)
-        val arpMap = NetworkHelper.readBestEffortArpTable()
+        // Best-effort MAC merge (works on Android 8-10, some OEM builds, and rooted phones)
+        val arpMap = NetworkHelper.readBestEffortArpTable(adapter.name)
         if (arpMap.isNotEmpty()) {
             for ((ip, mac) in arpMap) {
-                synchronized(lock) {
-                    if (devices.values.any { it.ip == ip }) {
-                        upsertDevice(ip, mac, "ARP Cache", null, null, adapter)
-                    }
+                if (ip != adapter.ip) {
+                    upsertDevice(ip, mac, "ARP Cache", null, null, adapter)
                 }
             }
         }
@@ -716,7 +751,7 @@ class ScannerEngine(private val context: Context) {
         val state = JSONObject(getStateJson())
         return JSONObject().apply {
             put("application", "Max Ip Finder (Android)")
-            put("version", "1.0.0")
+            put("version", "1.3.0")
             put("exported_at", SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US).format(Date()))
             put("devices", state.getJSONArray("devices"))
         }.toString(2)

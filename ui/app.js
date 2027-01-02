@@ -5,7 +5,7 @@
   const CHECK_SVG = `<svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5l3.2 3.2L13 4.8"/></svg>`;
 
   const appState = {
-    appInfo: { name: "Max Ip Finder", version: "1.2.0", is_admin: false, is_desktop: false },
+    appInfo: { name: "Max Ip Finder", version: "1.3.0", is_admin: false, is_desktop: false },
     npcap: { ready: false, installed: false, restricted: false, mode_label: "Checking…", detail: "" },
     adapters: [],
     devices: [],
@@ -104,7 +104,7 @@
       ? (isMac ? "Engine: libpcap Layer 2" : "Engine: Npcap Layer 2")
       : (np.restricted ? "Engine: Admin Required (L2)" : (isMac ? "Engine: Standard macOS" : "Engine: Standard Windows"));
     $("sbPriv").textContent = appState.appInfo.is_admin ? "Administrator" : "Standard User";
-    $("sbVersion").textContent = `${appState.appInfo.name || "Max Ip Finder"} v${appState.appInfo.version || "1.2.0"}`;
+    $("sbVersion").textContent = `${appState.appInfo.name || "Max Ip Finder"} v${appState.appInfo.version || "1.3.0"}`;
     if (appState.ouiCount) $("sbOui").textContent = `OUI DB: ${appState.ouiCount} prefixes`;
 
     const summary = $("driverSummaryBox");
@@ -597,9 +597,6 @@
     document.querySelectorAll("#cmdModeTabs .seg-btn").forEach((b) => {
       b.classList.toggle("active", b.dataset.cmdmode === appState.cmdMode);
     });
-    if (window.LiquidGlass && window.LiquidGlass.refreshSegments) {
-      window.LiquidGlass.refreshSegments();
-    }
 
     if (document.activeElement !== $("drawerNote")) {
       $("drawerNote").value = dev.note || "";

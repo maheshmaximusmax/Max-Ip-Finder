@@ -61,6 +61,15 @@ from .protocols import (
     parse_slmp_response,
 )
 
+# Kernel BPF filter drops bulk HTTPS/TCP video noise BEFORE it reaches Python,
+# stopping Npcap ring-buffer overflows on busy Wi-Fi / factory Ethernet networks.
+DISCOVERY_BPF_FILTER = (
+    "(arp or ether proto 0x8892 or ether proto 0x88cc "
+    "or udp port 44818 or udp port 48899 or udp port 45237 or udp port 5006 or udp port 5560 "
+    "or udp port 67 or udp port 68 or udp port 53 or icmp) "
+    "or (vlan and (arp or ether proto 0x8892 or ether proto 0x88cc))"
+)
+
 
 def parse_custom_targets(spec: str) -> list[str]:
     """Parse CIDR blocks, IP ranges (a-b, allowing spaces around '-'), or single IPs."""
@@ -215,6 +224,7 @@ class ScanController:
         self._error = ""
         self._notice = ""
         self._selected_adapter_id = ""
+        self._last_seen_frame: dict[tuple[str, str, str], float] = {}
         self._started_at: float | None = None
         self._finished_at: float | None = None
 
@@ -355,8 +365,14 @@ class ScanController:
                     rec["mac_type"] = classify_mac_type(norm_mac)
                 if ip and not rec["ip"]:
                     rec["ip"] = ip
-                elif ip and source in ("PROFINET DCP", "EtherNet/IP", "ARP Reply"):
-                    rec["ip"] = ip
+                elif ip and source in ("PROFINET DCP", "EtherNet/IP", "ARP Reply", "ARP Broadcast"):
+                    # Only trusted LAN identity sources may replace an IP on an existing MAC record
+                    try:
+                        ip_obj = ipaddress.IPv4Address(ip)
+                        if ip_obj.is_private or ip_obj.is_link_local or not rec["ip"]:
+                            rec["ip"] = ip
+                    except ValueError:
+                        pass
                 if source and source not in rec["sources"]:
                     rec["sources"].append(source)
 
@@ -438,6 +454,7 @@ class ScanController:
             self._packets_recv = 0
             self._error = ""
             self._notice = ""
+            self._last_seen_frame.clear()
             self._selected_adapter_id = chosen["id"]
             self._started_at = time.monotonic()
             self._finished_at = None
@@ -538,8 +555,9 @@ class ScanController:
                 self._run_npcap_scan(adapter, all_adapters, mode, custom_ips)
             else:
                 self._run_fallback_scan(adapter, all_adapters, mode, custom_ips)
+            # Zero-delay Gateway / DNS role tags only (no blocking post-scan probes!)
             if mode != "watch" and not self._stop_event.is_set():
-                self._enrich_discovered(adapter, all_adapters)
+                self._tag_gateway_dns_fast(adapter, all_adapters)
         except Exception as exc:
             with self._lock:
                 self._error = str(exc)
@@ -556,6 +574,70 @@ class ScanController:
                         self._progress = 100.0
                 self._current_target = ""
 
+    def _drain_pcap_now(
+        self,
+        sess: PcapSession,
+        our_mac: bytes,
+        adapter: dict[str, Any],
+        all_adapters: list[dict[str, Any]],
+    ) -> None:
+        """Instant non-blocking drain (zero sleep) — safe with kernel BPF filtering."""
+        adapter_ip = adapter.get("ip") or ""
+        for _ in range(512):
+            if self._stop_event.is_set():
+                break
+            frame = sess.recv()
+            if frame is None:
+                break
+            if len(frame) >= 12 and frame[6:12] == our_mac:
+                continue
+            self._handle_captured_frame(frame, our_mac, adapter_ip, adapter, all_adapters)
+
+    def _handle_captured_frame(
+        self,
+        frame: bytes,
+        our_mac: bytes,
+        adapter_ip: str,
+        adapter: dict[str, Any],
+        all_adapters: list[dict[str, Any]],
+    ) -> None:
+        with self._lock:
+            self._packets_recv += 1
+        parsed = parse_frame(frame, our_mac)
+        if not parsed:
+            return
+        mac = parsed.get("mac", "")
+        ip = parsed.get("ip", "")
+        kind = parsed.get("kind", "")
+        src_lbl = parsed.get("source", "")
+
+        # Fast duplicate-frame skip so repeated frames never slow down discovery
+        if kind in ("arp", "udp", "ipv4") and mac and ip:
+            fk = (mac, ip, src_lbl)
+            now_m = time.monotonic()
+            prev_m = self._last_seen_frame.get(fk, 0.0)
+            if now_m - prev_m < 2.0:
+                return
+            self._last_seen_frame[fk] = now_m
+
+        if kind in ("dcp", "enip", "lldp", "ads", "slmp", "dhcp"):
+            self._upsert_device(mac, ip, src_lbl, parsed, adapter, all_adapters)
+        elif kind == "arp":
+            if ip and ip != adapter_ip:
+                self._upsert_device(mac, ip, src_lbl, None, adapter, all_adapters)
+        elif kind == "arp_probe":
+            self._upsert_device(mac, "", "ARP Probe (No IP yet)", None, adapter, all_adapters)
+        elif kind == "profinet_raw":
+            self._upsert_device(mac, "", "PROFINET Frame", None, adapter, all_adapters)
+        elif kind in ("udp", "ipv4") and ip and ip != adapter_ip:
+            # CRITICAL: Ignore public internet traffic forwarded through a router/hotspot MAC!
+            try:
+                ip_obj = ipaddress.IPv4Address(ip)
+                if (ip_obj.is_private or ip_obj.is_link_local) and not ip_obj.is_multicast:
+                    self._upsert_device(mac, ip, src_lbl, {"ttl": parsed.get("ttl")}, adapter, all_adapters)
+            except ValueError:
+                pass
+
     def _drain_pcap(
         self,
         sess: PcapSession,
@@ -565,37 +647,20 @@ class ScanController:
         all_adapters: list[dict[str, Any]],
     ) -> None:
         end = time.monotonic() + duration
+        adapter_ip = adapter.get("ip") or ""
+        empty_streak = 0
         while time.monotonic() < end and not self._stop_event.is_set():
             frame = sess.recv()
             if frame is None:
-                time.sleep(0.002)
+                empty_streak += 1
+                if empty_streak >= 8:
+                    time.sleep(0.001)
+                    empty_streak = 0
                 continue
+            empty_streak = 0
             if len(frame) >= 12 and frame[6:12] == our_mac:
                 continue
-            with self._lock:
-                self._packets_recv += 1
-            parsed = parse_frame(frame, our_mac)
-            if not parsed:
-                continue
-            mac = parsed.get("mac", "")
-            ip = parsed.get("ip", "")
-            kind = parsed.get("kind", "")
-
-            if kind in ("dcp", "enip", "lldp", "ads", "slmp", "dhcp"):
-                self._upsert_device(mac, ip, parsed["source"], parsed, adapter, all_adapters)
-            elif kind == "arp":
-                if ip and ip != adapter.get("ip"):
-                    self._upsert_device(mac, ip, parsed["source"], None, adapter, all_adapters)
-            elif kind == "arp_probe":
-                self._upsert_device(mac, "", "ARP Probe (No IP yet)", None, adapter, all_adapters)
-            elif kind == "profinet_raw":
-                self._upsert_device(mac, "", "PROFINET Frame", None, adapter, all_adapters)
-            elif kind in ("udp", "ipv4") and ip and ip != adapter.get("ip"):
-                if not ip.startswith(("224.", "239.", "255.")):
-                    self._upsert_device(mac, ip, parsed["source"], {"ttl": parsed.get("ttl")}, adapter, all_adapters)
-            elif kind in ("icmp", "tcp") and ip and ip != adapter.get("ip"):
-                if not ip.startswith(("224.", "239.", "255.")):
-                    self._upsert_device(mac, ip, parsed["source"], {"ttl": parsed.get("ttl")}, adapter, all_adapters)
+            self._handle_captured_frame(frame, our_mac, adapter_ip, adapter, all_adapters)
 
     def _send_frame(self, sess: PcapSession, frame: bytes) -> None:
         if sess.send(frame):
@@ -636,7 +701,7 @@ class ScanController:
         adapter_ip = adapter.get("ip") or ""
         adapter_cidr = adapter.get("cidr") or ""
 
-        with PcapSession(adapter["npcap_name"]) as sess:
+        with PcapSession(adapter["npcap_name"], bpf_filter=DISCOVERY_BPF_FILTER) as sess:
             if mode == "watch":
                 with self._lock:
                     self._phase = "Watching for devices (power on or plug in cable)..."
@@ -653,7 +718,7 @@ class ScanController:
                 self._phase = "Sending PROFINET, EtherNet/IP, SLMP & ADS discovery..."
                 self._progress = 5.0
             self._send_discovery_broadcasts(sess, our_mac, adapter_ip)
-            self._drain_pcap(sess, our_mac, 1.8, adapter, all_adapters)
+            self._drain_pcap(sess, our_mac, 0.9, adapter, all_adapters)
             if self._stop_event.is_set():
                 return
 
@@ -704,14 +769,55 @@ class ScanController:
                     sip = _pick_sender_ip_for_target(ip, adapter_ip, adapter_cidr, known_ips)
                     self._send_frame(sess, build_arp_request(our_mac, sip, ip))
 
-                drain_t = 0.04 if mode == "full192" else 0.05
-                self._drain_pcap(sess, our_mac, drain_t, adapter, all_adapters)
+                # Instant non-blocking drain between subnets (kernel BPF keeps ring buffer tiny!)
+                self._drain_pcap_now(sess, our_mac, adapter, all_adapters)
 
             with self._lock:
                 self._phase = "Collecting late replies..."
                 self._progress = 95.0
                 self._current_target = ""
-            self._drain_pcap(sess, our_mac, 1.0, adapter, all_adapters)
+            self._drain_pcap(sess, our_mac, 0.55, adapter, all_adapters)
+
+        # Also merge native OS ARP sweep/cache on the adapter's current subnet so even
+        # Wi-Fi APs or hosts that ignore raw injected frames are always found immediately.
+        if not self._stop_event.is_set() and adapter_ip:
+            if IS_WINDOWS:
+                try:
+                    import subprocess as _sp
+                    out = _sp.run(
+                        ["arp", "-a"],
+                        capture_output=True,
+                        text=True,
+                        timeout=1.5,
+                        creationflags=getattr(_sp, "CREATE_NO_WINDOW", 0),
+                    ).stdout
+                    net = None
+                    if adapter_cidr:
+                        try:
+                            net = ipaddress.IPv4Network(adapter_cidr, strict=False)
+                        except ValueError:
+                            net = None
+                    for line in out.splitlines():
+                        m = re.search(r"(\d+\.\d+\.\d+\.\d+)\s+([0-9a-fA-F]{2}(?:-[0-9a-fA-F]{2}){5})\s+dynamic", line)
+                        if not m:
+                            continue
+                        ip_c, mac_c = m.group(1), m.group(2).replace("-", ":").upper()
+                        if ip_c == adapter_ip:
+                            continue
+                        if net is not None:
+                            try:
+                                if ipaddress.IPv4Address(ip_c) not in net:
+                                    continue
+                            except ValueError:
+                                continue
+                        self._upsert_device(mac_c, ip_c, "ARP Cache", None, adapter, all_adapters)
+                except Exception:
+                    pass
+            else:
+                arp_map = read_posix_arp_table(adapter.get("name", ""))
+                for ip_c, mac_c in arp_map.items():
+                    if ip_c != adapter_ip:
+                        self._upsert_device(mac_c, ip_c, "ARP Cache", None, adapter, all_adapters)
 
     def _run_udp_broadcast_round(
         self,
@@ -923,6 +1029,35 @@ class ScanController:
             for ip, mac in arp_map.items():
                 self._upsert_device(mac, ip, "ARP Cache", None, adapter, all_adapters)
 
+    def _tag_gateway_dns_fast(
+        self,
+        adapter: dict[str, Any],
+        all_adapters: list[dict[str, Any]],
+    ) -> None:
+        """Tag Gateway / DNS roles with zero network probes so scan finishes instantly."""
+        with self._lock:
+            has_ips = any(d.get("ip") for d in self._devices.values())
+        if not has_ips:
+            return
+        try:
+            net_ctx = get_network_context(adapter.get("name", ""), adapter.get("ip") or "")
+        except Exception:
+            return
+        gw_set = set(net_ctx.get("gateways", []))
+        dns_set = set(net_ctx.get("dns_servers", []))
+        if not gw_set and not dns_set:
+            return
+        with self._lock:
+            for d in self._devices.values():
+                ip = d.get("ip") or ""
+                if not ip:
+                    continue
+                roles = d.setdefault("roles", [])
+                if ip in gw_set and "Gateway" not in roles:
+                    roles.append("Gateway")
+                if ip in dns_set and "DNS" not in roles:
+                    roles.append("DNS")
+
     def _enrich_discovered(
         self,
         adapter: dict[str, Any],
@@ -1070,7 +1205,7 @@ class ScanController:
                         known_ips = self._known_ips_locked()
                     src_ip = _pick_sender_ip_for_target(ip, chosen.get("ip", ""), chosen.get("cidr", ""), known_ips)
 
-                    with PcapSession(chosen["npcap_name"]) as sess:
+                    with PcapSession(chosen["npcap_name"], bpf_filter=f"arp or icmp or host {ip}") as sess:
                         t0 = time.monotonic()
                         sess.send(build_icmp_echo(our_mac, dst_mac, src_ip, ip, seq=1))
                         t_end = t0 + 0.55

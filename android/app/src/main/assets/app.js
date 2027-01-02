@@ -46,7 +46,9 @@
       return;
     }
     const kind = a.is_ethernet ? "Ethernet" : a.is_wifi ? "Wi-Fi" : "LAN";
-    $("adapterMeta").textContent = `${kind} · ${a.ip} /${a.prefixlen}${a.mac ? ` · ${a.mac}` : ""}`;
+    $("adapterMeta").textContent = a.ip
+      ? `${kind} · ${a.ip} /${a.prefixlen}${a.mac ? ` · ${a.mac}` : ""}`
+      : `${kind} · No IPv4 yet (connect DHCP or set static IP in Settings)`;
   }
 
   function loadAdapters() {
@@ -64,13 +66,14 @@
       for (const a of st.adapters) {
         const o = document.createElement("option");
         o.value = a.id;
-        o.textContent = `${a.description} — ${a.ip}`;
+        o.textContent = a.ip ? `${a.description} — ${a.ip}` : `${a.description}`;
         sel.appendChild(o);
       }
       if (prev && st.adapters.some((x) => x.id === prev)) sel.value = prev;
     }
     renderAdapterMeta();
   }
+  window.__refreshAdapters = loadAdapters;
 
   function matchesSearch(d) {
     const q = st.search.trim().toLowerCase();

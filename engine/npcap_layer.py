@@ -79,6 +79,13 @@ class _pcap_pkthdr(ctypes.Structure):
     ]
 
 
+class _bpf_program(ctypes.Structure):
+    _fields_ = [
+        ("bf_len", ctypes.c_uint),
+        ("bf_insns", ctypes.c_void_p),
+    ]
+
+
 _wpcap = None
 _wpcap_error = ""
 _load_lock = threading.Lock()
@@ -132,6 +139,21 @@ def _configure_lib(lib: Any) -> None:
     lib.pcap_sendpacket.restype = ctypes.c_int
     lib.pcap_geterr.argtypes = [ctypes.c_void_p]
     lib.pcap_geterr.restype = ctypes.c_char_p
+    # Optional BPF kernel filter APIs (dramatically boosts speed & stops ring-buffer drops on busy LAN/Wi-Fi)
+    for fn in ("pcap_compile", "pcap_setfilter", "pcap_freecode"):
+        if hasattr(lib, fn):
+            if fn == "pcap_compile":
+                lib.pcap_compile.argtypes = [
+                    ctypes.c_void_p, ctypes.POINTER(_bpf_program),
+                    ctypes.c_char_p, ctypes.c_int, ctypes.c_uint32,
+                ]
+                lib.pcap_compile.restype = ctypes.c_int
+            elif fn == "pcap_setfilter":
+                lib.pcap_setfilter.argtypes = [ctypes.c_void_p, ctypes.POINTER(_bpf_program)]
+                lib.pcap_setfilter.restype = ctypes.c_int
+            elif fn == "pcap_freecode":
+                lib.pcap_freecode.argtypes = [ctypes.POINTER(_bpf_program)]
+                lib.pcap_freecode.restype = None
 
 
 def load_wpcap() -> Any:
@@ -328,11 +350,19 @@ def npcap_status(npcap_devs: list[dict[str, Any]] | None = None) -> dict[str, An
 class PcapSession:
     """Context-managed live Layer 2 capture & injection session."""
 
-    def __init__(self, device_name: str, snaplen: int = 65536, promisc: int = 1, timeout_ms: int = 50):
+    def __init__(
+        self,
+        device_name: str,
+        snaplen: int = 65536,
+        promisc: int = 1,
+        timeout_ms: int = 20,
+        bpf_filter: str = "",
+    ):
         self.device_name = device_name
         self.snaplen = snaplen
         self.promisc = promisc
         self.timeout_ms = timeout_ms
+        self.bpf_filter = bpf_filter
         self._lib = load_wpcap()
         if self._lib is None:
             raise RuntimeError(_wpcap_error or "Packet capture library is not available")
@@ -353,6 +383,17 @@ class PcapSession:
             msg = errbuf.value.decode("utf-8", errors="replace").strip()
             raise RuntimeError(f"Failed to open capture interface: {msg or 'Permission denied (try Administrator)'}")
         self._handle = handle
+        if self.bpf_filter and hasattr(self._lib, "pcap_compile") and hasattr(self._lib, "pcap_setfilter"):
+            prog = _bpf_program()
+            try:
+                if self._lib.pcap_compile(self._handle, ctypes.byref(prog), self.bpf_filter.encode("ascii"), 1, 0xFFFFFFFF) == 0:
+                    try:
+                        self._lib.pcap_setfilter(self._handle, ctypes.byref(prog))
+                    finally:
+                        if hasattr(self._lib, "pcap_freecode"):
+                            self._lib.pcap_freecode(ctypes.byref(prog))
+            except Exception:
+                pass
         self._lib.pcap_setnonblock(self._handle, 1, errbuf)
         return self
 

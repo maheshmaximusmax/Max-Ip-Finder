@@ -18,7 +18,7 @@
 </p>
 
 <p>
-  <a href="https://github.com/maheshmaximusmax/Max-Ip-Finder/releases/tag/v1.2.0"><strong>⬇ Download Latest (v1.2.0)</strong></a>
+  <a href="https://github.com/maheshmaximusmax/Max-Ip-Finder/releases/tag/v1.3.0"><strong>⬇ Download Latest (v1.3.0)</strong></a>
   &nbsp;&nbsp;•&nbsp;&nbsp;
   <a href="#-which-file-should-i-download"><strong>📦 Windows, macOS &amp; Android Files</strong></a>
   &nbsp;&nbsp;•&nbsp;&nbsp;
@@ -37,27 +37,27 @@
 
 ## 📦 Which File Should I Download?
 
-All builds + **`SHA256SUMS.txt`** checksums are available on [**Releases → v1.2.0**](https://github.com/maheshmaximusmax/Max-Ip-Finder/releases/tag/v1.2.0). Every file is self-contained (**no Python required**).
+All builds + **`SHA256SUMS.txt`** checksums are available on [**Releases → v1.3.0**](https://github.com/maheshmaximusmax/Max-Ip-Finder/releases/tag/v1.3.0). Every file is self-contained (**no Python required**).
 
 ### Windows (Windows 10 / 11, 64-bit)
 
 | Software File | Size | Description & Best For |
 | --- | --- | --- |
-| [**`Max.Ip.Finder.Setup.exe`**](https://github.com/maheshmaximusmax/Max-Ip-Finder/releases/tag/v1.2.0) | **~7.9 MB** | **Recommended Inno Setup 6 installer.** Modern HiDPI wizard with license page, **Just me** or **All users** mode, Start Menu & Desktop shortcuts, clean upgrade-in-place, running-app detection, full Windows *Installed apps* metadata, and rollback-safe uninstaller. |
-| [**`Max.Ip.Finder.Portable.exe`**](https://github.com/maheshmaximusmax/Max-Ip-Finder/releases/tag/v1.2.0) | **~7.8 MB** | **No-install single EXE.** Just copy onto any Windows laptop or USB drive and double-click. Ideal for field service technicians or locked-down PCs. |
+| [**`Max.Ip.Finder.Setup.exe`**](https://github.com/maheshmaximusmax/Max-Ip-Finder/releases/tag/v1.3.0) | **~7.9 MB** | **Recommended Inno Setup 6 installer.** Modern HiDPI wizard, **Just me** or **All users** mode, Start Menu & Desktop shortcuts, clean upgrade-in-place, full Windows *Installed apps* metadata, and rollback-safe uninstaller. |
+| [**`Max.Ip.Finder.Portable.exe`**](https://github.com/maheshmaximusmax/Max-Ip-Finder/releases/tag/v1.3.0) | **~7.8 MB** | **No-install single EXE.** Copy onto any Windows laptop or USB drive and double-click. Ultra-fast & lightweight. |
 
 ### macOS (macOS 11 Big Sur or newer)
 
 | Software File | Size | Description & Best For |
 | --- | --- | --- |
-| [**`Max-Ip-Finder-macOS-arm64.dmg`**](https://github.com/maheshmaximusmax/Max-Ip-Finder/releases/tag/v1.2.0) | **~10.9 MB** | **Apple Silicon Macs** — MacBook Air/Pro, iMac, Mac mini, Mac Studio with **M1, M2, M3, or M4** chips. Drag `Max Ip Finder.app` into **Applications**. |
-| [**`Max-Ip-Finder-macOS-x86_64.dmg`**](https://github.com/maheshmaximusmax/Max-Ip-Finder/releases/tag/v1.2.0) | **~11.3 MB** | **Intel Macs** — older MacBook / iMac / Mac mini models with Intel processors. Drag `Max Ip Finder.app` into **Applications**. |
+| [**`Max-Ip-Finder-macOS-arm64.dmg`**](https://github.com/maheshmaximusmax/Max-Ip-Finder/releases/tag/v1.3.0) | **~10.9 MB** | **Apple Silicon Macs** — MacBook Air/Pro, iMac, Mac mini, Mac Studio with **M1, M2, M3, or M4** chips. Drag `Max Ip Finder.app` into **Applications**. |
+| [**`Max-Ip-Finder-macOS-x86_64.dmg`**](https://github.com/maheshmaximusmax/Max-Ip-Finder/releases/tag/v1.3.0) | **~11.3 MB** | **Intel Macs** — older MacBook / iMac / Mac mini models with Intel processors. Drag `Max Ip Finder.app` into **Applications**. |
 
 ### Android (Android 8.0 or newer — Wi-Fi & USB-C Ethernet)
 
 | Software File | Description & Best For |
 | --- | --- |
-| [**`Max-Ip-Finder-Android.apk`**](https://github.com/maheshmaximusmax/Max-Ip-Finder/releases/tag/v1.2.0) | **Lightweight Android phone / tablet app.** Works on Wi-Fi and USB-C → RJ45 Ethernet adapters (no root needed). Liquid Glass UI, same-subnet scan, EtherNet/IP, Mitsubishi SLMP, Beckhoff ADS, 36-port check, 136 verified OUIs, notes, CSV/JSON Share Sheet, and Factory Default IPs. |
+| [**`Max-Ip-Finder-Android.apk`**](https://github.com/maheshmaximusmax/Max-Ip-Finder/releases/tag/v1.3.0) | **Lightweight Android phone / tablet app.** Fixed **USB-C / OTG Ethernet** detection (`eth*`, `usb*`, `enx*`, `rndis*`, `ncm*`, `lan*`), interface-bound `ping -I` + TCP `RST`/`ECONNREFUSED` alive detection, EtherNet/IP, Mitsubishi SLMP, Beckhoff ADS, 36-port check, 136 verified OUIs, notes, CSV/JSON Share Sheet, and Factory Default IPs. |
 
 > **Android OS note:** Unrooted phones cannot send raw Layer 2 frames, so **PROFINET DCP** (no-IP PLCs) and **cross-subnet ARP sweeps** require Windows or macOS. Android 11+ also restricts `/proc/net/arp`, so MAC addresses appear only when reported by the device protocol or older/rooted Android.
 
@@ -161,7 +161,8 @@ Click any row to open the **Device Inspector** drawer on the right:
 
 ## ⚡ Key Features
 
-- **Apple-inspired Liquid Glass UI (v1.2.0):** Floating translucent glass panes over a living ambient caustic mesh, **Schlick Fresnel** dynamic edge rims ($R(\theta) = R_0 + (1-R_0)(1-\cos\theta)^5$, $n=1.5$), **Snell's Law** squircle bezel displacement filter, **SwiftUI `Spring(response, dampingRatio)`** physics, **`UIScrollView` rubber-band pull & volume-conserving squash/stretch**, click glass droplet ripples, velocity-stretching sliding segmented pill, draggable flick-to-dismiss Inspector Drawer, and **0% idle CPU** sleep (`prefers-reduced-motion` respected).
+- **Ultra-fast, zero-lag UI & engine (v1.3.0):** Restored the crisp, instant-response desktop & mobile interface with zero heavy blur/animation lag, fixed public-IP overwrite during active traffic, added fast duplicate-frame skipping, and removed blocking post-scan waits (rich NetBIOS/PTR/UPnP/HTTP/SSH banner details run cleanly when you click **Verify**).
+- **Fixed Android USB-C Ethernet discovery:** Detects all USB LAN driver names (`eth*`, `usb*`, `enx*`, `rndis*`, `ncm*`, `lan*`), shows Ethernet even before DHCP assigns an IP, binds sockets + `/system/bin/ping -I <iface>` directly to the wired adapter, and detects live hosts via TCP `RST`/`ECONNREFUSED` even when ports are closed.
 - **Unified IP list:** Every discovered IP appears together sorted by IP address — no PLC/Drive/HMI category segregation.
 - **Zero dependencies:** No Python, no .NET SDK, no separate runtime needed on Windows or macOS.
 - **100% offline & lightweight:** Zero external CDN calls, zero telemetry, ~8.5 MB on Windows / ~11 MB DMG on macOS.

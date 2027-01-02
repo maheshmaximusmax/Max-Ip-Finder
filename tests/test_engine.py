@@ -280,7 +280,34 @@ class TestScannerAndSubnets(unittest.TestCase):
         self.assertIn("restricted", st)
         self.assertGreaterEqual(len(adapters), 1)
         self.assertEqual(APP_NAME, "Max Ip Finder")
-        self.assertEqual(APP_VERSION, "1.2.0")
+        self.assertEqual(APP_VERSION, "1.3.0")
+
+    def test_public_internet_tcp_never_hijacks_lan_ip(self) -> None:
+        ctrl = ScanController(notes_enabled=False)
+        fake_adapter = {"id": "WiFi", "name": "WiFi", "ip": "10.29.130.55", "cidr": "10.29.130.0/24", "is_up": True}
+        ctrl._upsert_device("26:0E:0F:BE:9C:51", "10.29.130.129", "ARP Reply", None, fake_adapter, [fake_adapter])
+        # Simulate router MAC forwarding a public internet HTTPS/UDP packet
+        ctrl._upsert_device("26:0E:0F:BE:9C:51", "205.196.121.142", "UDP/53", None, fake_adapter, [fake_adapter])
+        ctrl._upsert_device("26:0E:0F:BE:9C:51", "142.250.193.78", "TCP", None, fake_adapter, [fake_adapter])
+        devs = ctrl.get_state()["devices"]
+        self.assertEqual(len(devs), 1)
+        self.assertEqual(devs[0]["ip"], "10.29.130.129")
+
+        # Also confirm _drain_pcap ignores public TCP & UDP frames completely
+        our_mac = mac_to_bytes("4A:FB:AA:04:78:CC")
+        gw_mac = mac_to_bytes("26:0E:0F:BE:9C:51")
+        eth = our_mac + gw_mac + struct.pack("!H", 0x0800)
+        tcp_seg = struct.pack("!HHIIBBHHH", 443, 55000, 1, 1, 0x50, 0x10, 1024, 0, 0)
+        pub_ip_hdr = struct.pack(
+            "!BBHHHBBH4s4s", 0x45, 0, 20 + len(tcp_seg), 1, 0, 56, 6, 0,
+            socket.inet_aton("205.196.121.142"), socket.inet_aton("10.29.130.55"),
+        )
+        ctrl2 = ScanController(notes_enabled=False)
+        frames = iter([eth + pub_ip_hdr + tcp_seg, None])
+        fake_sess = mock.Mock()
+        fake_sess.recv.side_effect = lambda: next(frames, None)
+        ctrl2._drain_pcap(fake_sess, our_mac, 0.02, fake_adapter, [fake_adapter])
+        self.assertEqual(ctrl2.get_state()["devices"], [])
 
 
 class TestEnrichmentAndDetails(unittest.TestCase):

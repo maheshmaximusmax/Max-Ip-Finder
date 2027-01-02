@@ -3,7 +3,7 @@
 ; Optional Authenticode signing: pass /DSignConfigured /Smaxsign="signtool.exe ..." from build_all.ps1 / CI
 
 #define AppName "Max Ip Finder"
-#define AppVersion "1.2.0"
+#define AppVersion "1.3.0"
 #define AppPublisher "Max Engineering Tools"
 #define AppURL "https://github.com/maheshmaximusmax/Max-Ip-Finder"
 #define AppSupportURL "https://github.com/maheshmaximusmax/Max-Ip-Finder/issues"

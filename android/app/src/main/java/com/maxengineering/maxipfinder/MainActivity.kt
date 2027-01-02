@@ -86,6 +86,13 @@ class MainActivity : Activity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        if (::webView.isInitialized) {
+            webView.evaluateJavascript("if(window.__refreshAdapters){window.__refreshAdapters();}", null)
+        }
+    }
+
     override fun onDestroy() {
         engine.stop()
         super.onDestroy()
